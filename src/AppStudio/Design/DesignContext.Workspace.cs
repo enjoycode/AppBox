@@ -7,6 +7,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 using PixUI;
+using PixUI.CodeEditor.Roslyn;
 
 
 namespace AppBoxDesign;
@@ -19,7 +20,7 @@ partial class DesignContext
     private const string MODEL_BASE_CODE =
         $"using System.Runtime.CompilerServices;[assembly: InternalsVisibleTo(\"{DesignTimeServiceAssemblyName}\")]";
 
-    internal readonly ModelWorkspace Workspace;
+    internal readonly RoslynWorkspace Workspace;
 
     /// <summary>
     /// 通用模型的虚拟工程标识

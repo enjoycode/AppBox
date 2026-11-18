@@ -1,5 +1,6 @@
 using AppBoxClient;
 using AppBoxCore;
+using PixUI.CodeEditor.Roslyn;
 
 namespace AppBoxDesign;
 
@@ -16,7 +17,7 @@ public sealed partial class DesignContext : IModelContainer, IDisposable
         SessionName = sessionName;
         LeafOrgUnitId = leafOrgUnitId;
 
-        Workspace = new ModelWorkspace(new HostServicesAggregator());
+        Workspace = new RoslynWorkspace();
         DesignTree = new DesignTree(this);
 
         RuntimeContext.Init(new DesignTimeContext(this), null); //TODO: fix

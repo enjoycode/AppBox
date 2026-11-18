@@ -30,7 +30,7 @@ internal sealed class ViewOutlinePad : View
     private readonly TreeController<WidgetTreeNode> _treeController = new();
 
     private readonly State<string> _searchKey = "";
-    private Inspector? _inspector = null;
+    private Inspector? _inspector;
 
 
     protected override void OnMounted()

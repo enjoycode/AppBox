@@ -4,7 +4,7 @@
         <OutputType>Exe</OutputType>
         <Nullable>enable</Nullable>
         <ImplicitUsings>true</ImplicitUsings>
-        <SupportedOSPlatformVersion>12.0</SupportedOSPlatformVersion>
+        <SupportedOSPlatformVersion>14.0</SupportedOSPlatformVersion>
         <Platforms>AnyCPU</Platforms>
         <Configurations>Debug;Release</Configurations>
         <IsArm64 Condition="'$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' == 'Arm64'">true</IsArm64>
@@ -17,6 +17,9 @@
     <Import Project="../../ext/PixUI/src/PixUI.Drawing.Skia/Native/Macos.targets"/>
 
     <ItemGroup>
+        <Reference Include="Microsoft.CodeAnalysis.CSharp.Features">
+            <HintPath>..\..\ext\PixUI\out\Roslyn\Microsoft.CodeAnalysis.CSharp.Features.dll</HintPath>
+        </Reference>
         <PackageReference Include="SQLitePCLRaw.bundle_green" Version="2.1.10"/>
         <ProjectReference Include="..\..\ext\PixUI\src\PixUI.Drawing.Skia\PixUI.Drawing.Skia.csproj"/>
         <ProjectReference Include="..\..\ext\PixUI\src\PixUI.Platform.Mac\PixUI.Platform.Mac.csproj"/>

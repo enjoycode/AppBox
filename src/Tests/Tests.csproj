@@ -24,6 +24,33 @@
           <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
     </ItemGroup>
+    
+    <ItemGroup>
+        <Reference Include="Microsoft.CodeAnalysis">
+            <HintPath>..\..\ext\PixUI\out\Roslyn\Microsoft.CodeAnalysis.dll</HintPath>
+        </Reference>
+        <Reference Include="Microsoft.CodeAnalysis.CSharp">
+            <HintPath>..\..\ext\PixUI\out\Roslyn\Microsoft.CodeAnalysis.CSharp.dll</HintPath>
+        </Reference>
+        <Reference Include="Microsoft.CodeAnalysis.CSharp.Features">
+            <HintPath>..\..\ext\PixUI\out\Roslyn\Microsoft.CodeAnalysis.CSharp.Features.dll</HintPath>
+        </Reference>
+        <Reference Include="Microsoft.CodeAnalysis.CSharp.Workspaces">
+            <HintPath>..\..\ext\PixUI\out\Roslyn\Microsoft.CodeAnalysis.CSharp.Workspaces.dll</HintPath>
+        </Reference>
+        <Reference Include="Microsoft.CodeAnalysis.Elfie">
+            <HintPath>..\..\ext\PixUI\out\Roslyn\Microsoft.CodeAnalysis.Elfie.dll</HintPath>
+        </Reference>
+        <Reference Include="Microsoft.CodeAnalysis.Features">
+            <HintPath>..\..\ext\PixUI\out\Roslyn\Microsoft.CodeAnalysis.Features.dll</HintPath>
+        </Reference>
+        <Reference Include="Microsoft.CodeAnalysis.Scripting">
+            <HintPath>..\..\ext\PixUI\out\Roslyn\Microsoft.CodeAnalysis.Scripting.dll</HintPath>
+        </Reference>
+        <Reference Include="Microsoft.CodeAnalysis.Workspaces">
+            <HintPath>..\..\ext\PixUI\out\Roslyn\Microsoft.CodeAnalysis.Workspaces.dll</HintPath>
+        </Reference>
+    </ItemGroup>
 
     <ItemGroup>
       <ProjectReference Include="..\..\ext\PixUI\src\PixUI.Dynamic.Design\PixUI.Dynamic.Design.csproj" />

@@ -1,6 +1,7 @@
 using AppBoxDesign.AI;
 using AppBoxDesign.CodeEditor;
 using PixUI.CodeEditor;
+using PixUI.CodeEditor.Roslyn;
 using PixUI;
 
 namespace AppBoxDesign;
@@ -14,7 +15,7 @@ internal sealed class ViewCodeDesigner : View, IDesignerWithProblems, IAIGenerat
         _textBuffer = new RoslynSourceText(designContext.Workspace, modelNode.RoslynDocumentId!);
         _previewController = new PreviewController(modelNode);
         _codeEditorController = new CodeEditorController($"{modelNode.Label}.cs", _textBuffer,
-            new RoslynSyntaxParser(_textBuffer), new RoslynCompletionProvider(designContext),
+            new RoslynSyntaxParser(_textBuffer), new RoslynCompletionProvider(designContext.Workspace),
             modelNode.RoslynDocumentId);
         _codeEditorController.ContextMenuBuilder = e => ContextMenuService.BuildContextMenu(designContext, e);
         //订阅代码变更事件
@@ -107,9 +108,7 @@ internal sealed class ViewCodeDesigner : View, IDesignerWithProblems, IAIGenerat
         try
         {
             var foldings = await FoldingService.GetFoldings(_textBuffer.GetRoslynDocument());
-            _codeEditorController.Document.FoldingManager.UpdateFoldings(foldings
-                .Select(s => new NewFolding(s.TextSpan.Start, s.TextSpan.Length, "{...}" /*TODO:根据类型*/))
-                .OrderBy(s => s.Offset), 0);
+            _codeEditorController.Document.FoldingManager.UpdateFoldings(foldings, 0);
         }
         catch (Exception e)
         {

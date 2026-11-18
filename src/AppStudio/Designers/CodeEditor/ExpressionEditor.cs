@@ -6,6 +6,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using PixUI;
 using PixUI.CodeEditor;
+using PixUI.CodeEditor.Roslyn;
 
 namespace AppBoxDesign;
 
@@ -26,7 +27,7 @@ internal sealed class ExpressionEditor : SingleChildWidget
             "Expression.cs",
             _textBuffer,
             new RoslynSyntaxParser(_textBuffer),
-            new RoslynCompletionProvider(designContext),
+            new RoslynCompletionProvider(designContext.Workspace),
             _docId);
 
         Child = new CodeEditorWidget(_controller);
