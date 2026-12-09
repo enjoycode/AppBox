@@ -1,6 +1,5 @@
 using AppBoxDesign.CodeGenerator;
 using PixUI;
-using PixUI.Dynamic;
 using PixUI.Live;
 
 namespace AppBoxDesign;
@@ -15,17 +14,17 @@ internal sealed class ValueStateEditDialog : Dialog
 
         _state = state;
         //初始化状态
-        _state.Value ??= new DynamicPrimitive();
-        _primitive = (DynamicPrimitive)_state.Value;
-        _isExpression = new RxProxy<bool>(() => _primitive.Source == DynamicPrimitiveSource.Expression,
-            v => _primitive.Source = v ? DynamicPrimitiveSource.Expression : DynamicPrimitiveSource.Primitive);
+        _state.Value ??= new LivePrimitive();
+        _primitive = (LivePrimitive)_state.Value;
+        _isExpression = new RxProxy<bool>(() => _primitive.Source == LivePrimitiveSource.Expression,
+            v => _primitive.Source = v ? LivePrimitiveSource.Expression : LivePrimitiveSource.Primitive);
         _allowNull = new RxProxy<bool>(() => _state.AllowNull, v => _state.AllowNull = v);
 
         _value.Value = _primitive.Value?.ToString() ?? string.Empty; //TODO: Expression to Code
     }
 
     private readonly LiveState _state;
-    private readonly DynamicPrimitive _primitive;
+    private readonly LivePrimitive _primitive;
     private readonly State<bool> _isExpression;
     private readonly State<bool> _allowNull;
     private readonly State<string> _value = string.Empty;
@@ -60,7 +59,7 @@ internal sealed class ValueStateEditDialog : Dialog
             return ValueTask.FromResult(false);
 
         //关闭前转换值或表达式
-        if (_primitive.Source == DynamicPrimitiveSource.Expression)
+        if (_primitive.Source == LivePrimitiveSource.Expression)
         {
             //TODO: 根据状态类型正确处理返回类型
             var code = $"using System;static class E{{static object? M(){{return {_value.Value};}}}}";

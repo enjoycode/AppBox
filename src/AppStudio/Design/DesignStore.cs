@@ -1,4 +1,4 @@
-using AppBoxClient.Dynamic;
+using AppBoxClient.Live;
 using AppBoxCore;
 using AppBoxDesign.AI;
 using PixUI;
@@ -219,10 +219,10 @@ internal sealed class DesignStore : IDesignUIService
     /// <summary>
     /// 构建应用后重新构建动态组件的工具箱
     /// </summary>
-    internal Task RebuildDynamicToolbox( /*TODO: 变更列表*/)
+    internal Task RebuildLiveToolbox( /*TODO: 变更列表*/)
     {
         //TODO:**暂简单实现，应根据变更列表重新注册动态组件，同时重新刷新所有打开的相关设计器
-        return DynamicInitiator.RebuildDynamicToolbox();
+        return LiveInitiator.RebuildLiveToolbox();
     }
 
     #endregion

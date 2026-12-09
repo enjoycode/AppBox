@@ -1,4 +1,4 @@
-using AppBoxClient.Dynamic;
+using AppBoxClient.Live;
 using PixUI;
 using PixUI.Live.Design;
 
@@ -18,7 +18,7 @@ internal sealed class TableColumnsPropEditor : ValueEditorBase
     private async void OnTap(PointerEvent _)
     {
         //先判断有没有设置DataSource
-        Element.Data.TryGetPropertyValue(nameof(DynamicCartesianChart.DataSource), out var dataSourceValue);
+        Element.Data.TryGetPropertyValue(nameof(LiveCartesianChart.DataSource), out var dataSourceValue);
         if (dataSourceValue?.Value.Value is not string dsName || string.IsNullOrEmpty(dsName))
         {
             Notification.Warn("尚未设置DataSource");

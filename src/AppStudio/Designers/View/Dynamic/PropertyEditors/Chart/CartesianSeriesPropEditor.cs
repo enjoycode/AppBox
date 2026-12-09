@@ -1,4 +1,4 @@
-using AppBoxClient.Dynamic;
+using AppBoxClient.Live;
 using PixUI;
 using PixUI.Live.Design;
 
@@ -6,18 +6,18 @@ namespace AppBoxDesign.PropertyEditors;
 
 internal sealed class CartesianSeriesPropEditor : ValueEditorBase
 {
-    public CartesianSeriesPropEditor(State<IDynamicCartesianSeries[]> state, DesignElement element) : base(element)
+    public CartesianSeriesPropEditor(State<ILiveCartesianSeries[]> state, DesignElement element) : base(element)
     {
         _state = state;
         Child = new Button("...") { Width = float.MaxValue, OnTap = OnTap };
     }
 
-    private readonly State<IDynamicCartesianSeries[]> _state;
+    private readonly State<ILiveCartesianSeries[]> _state;
 
     private async void OnTap(PointerEvent e)
     {
         //先判断有没有设置DataSource
-        Element.Data.TryGetPropertyValue(nameof(DynamicCartesianChart.DataSource), out var dataSourceValue);
+        Element.Data.TryGetPropertyValue(nameof(LiveCartesianChart.DataSource), out var dataSourceValue);
         if (dataSourceValue?.Value.Value is not string dsName || string.IsNullOrEmpty(dsName))
         {
             Notification.Warn("尚未设置DataSource");
@@ -25,7 +25,7 @@ internal sealed class CartesianSeriesPropEditor : ValueEditorBase
         }
         
         //编辑副本
-        var list = new List<IDynamicCartesianSeries>();
+        var list = new List<ILiveCartesianSeries>();
         if (_state.Value is { Length: > 0 })
             list.AddRange(_state.Value.Select(t => t.Clone()));
 

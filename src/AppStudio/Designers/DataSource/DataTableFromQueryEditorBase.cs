@@ -1,6 +1,5 @@
 using AppBoxCore;
 using PixUI;
-using PixUI.Dynamic;
 using PixUI.Live;
 
 namespace AppBoxDesign;
@@ -266,7 +265,7 @@ internal abstract class DataTableFromQueryEditorBase : View
         {
             var model = RuntimeContext.GetModel<EntityModel>(field.Owner.ModelId);
             var member = (EntityFieldMember)model.GetMember(field.Name)!;
-            var dynamicStateType = member.FieldType switch
+            var liveStateType = member.FieldType switch
             {
                 EntityFieldType.String => LiveStateType.String,
                 EntityFieldType.DateTime => LiveStateType.DateTime,
@@ -275,7 +274,7 @@ internal abstract class DataTableFromQueryEditorBase : View
                 EntityFieldType.Double => LiveStateType.Double,
                 _ => throw new NotImplementedException()
             };
-            return FindStates(dynamicStateType, member.AllowNull);
+            return FindStates(liveStateType, member.AllowNull);
         }
 
         return [];

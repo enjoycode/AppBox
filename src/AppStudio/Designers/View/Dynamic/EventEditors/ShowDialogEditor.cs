@@ -1,4 +1,4 @@
-using AppBoxClient.Dynamic.Events;
+using AppBoxClient.Live.Events;
 using PixUI;
 using PixUI.Live;
 using PixUI.Live.Design;
@@ -43,7 +43,7 @@ internal sealed class ShowDialogEditor : SingleChildWidget
                 {
                     new("TargetView:", new Select<ModelNode>(_targetView)
                     {
-                        Options = DesignUtils.GetAllDynamicViewModels(_designContext),
+                        Options = DesignUtils.GetAllLiveViewModels(_designContext),
                         LabelGetter = node => $"{node.AppNode.Label}.{node.Label}",
                     }),
                     new("Title:", new TextInput(_title)),

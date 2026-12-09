@@ -16,7 +16,7 @@ internal sealed class NewViewDialog : Dialog
     private readonly DesignContext _designContext;
     private DesignStore DesignStore => (DesignStore)_designContext.DesignUIService;
     private readonly State<string> _name = "";
-    private readonly State<bool> _isDynamic = false;
+    private readonly State<bool> _isLiveView = false;
 
     protected override Widget BuildBody() => new Container()
     {
@@ -35,10 +35,10 @@ internal sealed class NewViewDialog : Dialog
                         {
                             Children =
                             {
-                                new Radio(_isDynamic.ToReversed()),
+                                new Radio(_isLiveView.ToReversed()),
                                 new Text("Code"),
-                                new Radio(_isDynamic),
-                                new Text("Dynamic"),
+                                new Radio(_isLiveView),
+                                new Text("Live"),
                             }
                         })
                     ]
@@ -59,22 +59,22 @@ internal sealed class NewViewDialog : Dialog
         var selectedNode = DesignStore.TreeController.FirstSelectedNode;
         if (selectedNode == null) return;
 
-        var res = await NewView(_designContext, selectedNode.Data, _name.Value, _isDynamic.Value);
+        var res = await NewView(_designContext, selectedNode.Data, _name.Value, _isLiveView.Value);
         //根据返回结果同步添加新节点
         res!.ResolveToTree(DesignStore);
         DesignStore.OnNewNode(res!);
     }
 
     private static Task<NewNodeResult> NewView(DesignContext context, DesignNode selectedNode, string name,
-        bool isDynamic)
+        bool isLiveView)
     {
         var selectedNodeType = selectedNode.Type;
         var selectedNodeId = selectedNode.Id;
 
-        if (isDynamic)
+        if (isLiveView)
         {
             return ModelCreator.Make(context, ModelType.View,
-                id => new ViewModel(id, name, ViewModelType.PixUIDynamic),
+                id => new ViewModel(id, name, ViewModelType.PixUILiveView),
                 selectedNodeType, selectedNodeId, name,
                 _ => null
             );

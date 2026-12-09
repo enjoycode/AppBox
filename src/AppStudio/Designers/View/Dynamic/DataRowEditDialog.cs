@@ -1,5 +1,4 @@
 using PixUI;
-using PixUI.Dynamic;
 using PixUI.Live;
 using PixUI.Live.Design;
 
@@ -19,12 +18,12 @@ internal sealed class DataRowEditDialog : Dialog
         //初始化状态
         if (state.Value == null)
         {
-            var row = new DynamicDataRow();
+            var row = new LiveDataRow();
             row.Source = new DataRowFromQuery(); //默认来源动态查询
             state.Value = row;
         }
 
-        if (state.Value is DynamicDataRow dr && dr.Source == null!)
+        if (state.Value is LiveDataRow dr && dr.Source == null!)
             dr.Source = new DataRowFromQuery();
 
         // _isFromQuery = MakeStateOfIsFromQuery();

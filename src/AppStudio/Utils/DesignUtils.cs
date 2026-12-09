@@ -68,10 +68,10 @@ internal static class DesignUtils
             .ToArray();
     }
 
-    public static ModelNode[] GetAllDynamicViewModels(DesignContext designContext)
+    public static ModelNode[] GetAllLiveViewModels(DesignContext designContext)
     {
         return designContext.DesignTree.FindNodesByType(ModelType.View)
-            .Where(m => ((ViewModel)m.Model).ViewType == ViewModelType.PixUIDynamic)
+            .Where(m => ((ViewModel)m.Model).ViewType == ViewModelType.PixUILiveView)
             .ToArray();
     }
 

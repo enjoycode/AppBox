@@ -2,6 +2,7 @@ using AppBoxCore;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using PixUI;
 using RoslynUtils;
 
 namespace AppBoxDesign;
@@ -17,7 +18,7 @@ partial class ViewCsGenerator
                 return newNode;
         }
         
-        if (TryEmitDynamicWidget(node, symbol?.ContainingType, out var newDynamicNode))
+        if (TryEmitLiveWidget(node, symbol?.ContainingType, out var newDynamicNode))
             return newDynamicNode;
 
         return base.VisitObjectCreationExpression(node);
@@ -32,8 +33,8 @@ partial class ViewCsGenerator
                 return newLazyRoute;
         }
 
-        if (TryEmitDynamicWidget(node, symbol?.ContainingType, out var newDynamicNode))
-            return newDynamicNode;
+        if (TryEmitLiveWidget(node, symbol?.ContainingType, out var newLiveNode))
+            return newLiveNode;
 
         return base.VisitImplicitObjectCreationExpression(node);
     }
@@ -55,7 +56,7 @@ partial class ViewCsGenerator
             returnSymbol.ContainingNamespace.Name != "Views") return false;
         var viewModelNode = DesignContext.DesignTree.FindModelNodeByFullName(lambdaReturnSymbol.ToString());
         if (viewModelNode == null) return false;
-        if (((ViewModel)viewModelNode.Model).ViewType == ViewModelType.PixUIDynamic)
+        if (((ViewModel)viewModelNode.Model).ViewType == ViewModelType.PixUILiveView)
             return false; //排除动态视图模型
 
         //TODO:将LazyLoad的路由加入特定的依赖列表后待处理，因目前BuildApp时处理所有视图模型暂无影响
@@ -82,7 +83,7 @@ partial class ViewCsGenerator
         return true;
     }
 
-    private bool TryEmitDynamicWidget(BaseObjectCreationExpressionSyntax node, INamedTypeSymbol? typeSymbol,
+    private bool TryEmitLiveWidget(BaseObjectCreationExpressionSyntax node, INamedTypeSymbol? typeSymbol,
         out ObjectCreationExpressionSyntax? newNode)
     {
         newNode = null;
@@ -90,7 +91,7 @@ partial class ViewCsGenerator
 
         var viewModelNode = DesignContext.DesignTree.FindModelNodeByFullName(typeSymbol.ToString());
         var viewModel = (ViewModel)viewModelNode!.Model;
-        if (viewModel.ViewType != ViewModelType.PixUIDynamic) return false;
+        if (viewModel.ViewType != ViewModelType.PixUILiveView) return false;
 
         long modelId = viewModel.Id;
         var newArgs = SyntaxFactory.ArgumentList();
@@ -101,8 +102,8 @@ partial class ViewCsGenerator
 
         //TODO:处理动态状态属性初始化
 
-        var dynamicWidgetType = SyntaxFactory.ParseTypeName("PixUI.DynamicWidget");
-        newNode = SyntaxFactory.ObjectCreationExpression(dynamicWidgetType, newArgs, null);
+        var liveWidgetType = SyntaxFactory.ParseTypeName($"{nameof(PixUI)}.{nameof(LiveWidget)}");
+        newNode = SyntaxFactory.ObjectCreationExpression(liveWidgetType, newArgs, null);
         return true;
     }
 }

@@ -28,5 +28,5 @@ public enum AssemblyPlatform : byte
     /// <summary>
     /// 可以注册为动态组件的视图程序集,用于动态视图设计器注册至工具箱
     /// </summary>
-    ViewDynamic = 5,
+    LiveView = 5,
 }

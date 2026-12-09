@@ -1,11 +1,10 @@
 using System;
 using System.Linq.Expressions;
 using System.Reflection;
-using AppBoxClient.Dynamic.Events;
+using AppBoxClient.Live.Events;
 using AppBoxClient.Utils;
 using NUnit.Framework;
 using PixUI;
-using PixUI.Dynamic;
 using PixUI.Live;
 
 namespace Tests.ClientUI;

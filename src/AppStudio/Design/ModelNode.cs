@@ -88,7 +88,7 @@ public sealed class ModelNode : DesignNode
     /// 是否代码模型，目前仅服务模型及非动态视图模型
     /// </summary>
     public bool IsCodable => ModelType == ModelType.Service ||
-                             Model is ViewModel { ViewType: ViewModelType.PixUI };
+                             Model is ViewModel { ViewType: ViewModelType.PixUICodeView };
 
     /// <summary>
     /// 保存模型节点(包括相关代码)

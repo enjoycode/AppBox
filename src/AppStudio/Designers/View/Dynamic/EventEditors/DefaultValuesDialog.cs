@@ -1,4 +1,4 @@
-using AppBoxClient.Dynamic.Events;
+using AppBoxClient.Live.Events;
 using AppBoxDesign.CodeGenerator;
 using PixUI;
 

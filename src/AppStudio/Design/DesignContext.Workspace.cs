@@ -184,12 +184,12 @@ partial class DesignContext
             case ModelType.View:
             {
                 var viewModel = (ViewModel)model;
-                if (viewModel.ViewType == ViewModelType.PixUI)
+                if (viewModel.ViewType == ViewModelType.PixUICodeView)
                 {
                     var sourceCode = await MakeSourceText(initSrcCode, node);
                     newSolution = Workspace.CurrentSolution.AddDocument(docId!, docName, sourceCode);
                 }
-                else if (viewModel.ViewType == ViewModelType.PixUIDynamic)
+                else if (viewModel.ViewType == ViewModelType.PixUILiveView)
                 {
                     //动态视图只需要简单生成虚拟代码
                     var sourceCode = $"namespace {appName}.Views; public sealed class {model.Name}: PixUI.Widget {{}}";

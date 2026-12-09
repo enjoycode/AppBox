@@ -118,7 +118,7 @@ internal sealed class ExportCommand : DesignCommand
         foreach (var modelNode in modelNodes)
         {
             if (modelNode.ModelType == ModelType.Service ||
-                modelNode.Model is ViewModel { ViewType: ViewModelType.PixUI })
+                modelNode.Model is ViewModel { ViewType: ViewModelType.PixUICodeView })
             {
                 var tempFile = await LocalFileSystem.CreateTempFile(false);
                 try
@@ -143,7 +143,7 @@ internal sealed class ExportCommand : DesignCommand
             }
             else if (modelNode.ModelType == ModelType.Report ||
                      modelNode.ModelType == ModelType.Workflow ||
-                     modelNode.Model is ViewModel { ViewType: ViewModelType.PixUIDynamic })
+                     modelNode.Model is ViewModel { ViewType: ViewModelType.PixUILiveView })
             {
                 //暂不考虑本地正在修改的，直接从服务端获取
                 var tempFile = await LocalFileSystem.CreateTempFile(false);

@@ -41,7 +41,7 @@ internal sealed class FormSelectEditor : SingleChildWidget
                 }
 
                 var viewModel = (ViewModel)node.Model;
-                if (viewModel.ViewType == ViewModelType.PixUIDynamic)
+                if (viewModel.ViewType == ViewModelType.PixUILiveView)
                 {
                     propertyItem.ValueSetter!(viewModel.Id.ToString());
                     return;

@@ -1,4 +1,4 @@
-using AppBoxClient.Dynamic;
+using AppBoxClient.Live;
 using AppBoxCore;
 using PixUI;
 using PixUI.Live;
@@ -34,7 +34,7 @@ internal sealed class TextColumnEditor : TableColumnEditor<TextColumnSettings>
 
     private async void FetchDataSourceFields()
     {
-        Element.Data.TryGetPropertyValue(nameof(DynamicTableView.DataSource), out var dataSourceValue);
+        Element.Data.TryGetPropertyValue(nameof(LiveTableView.DataSource), out var dataSourceValue);
         if (dataSourceValue?.Value.Value is not string dsName || string.IsNullOrEmpty(dsName))
         {
             Notification.Warn("尚未设置DataSource");

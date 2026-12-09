@@ -1,5 +1,4 @@
 using PixUI;
-using PixUI.Dynamic;
 using PixUI.Live;
 using PixUI.Live.Design;
 
@@ -21,13 +20,13 @@ internal sealed class DataTableEditDialog : Dialog
         //初始化状态
         if (state.Value == null)
         {
-            _tableState = new DynamicDataTable();
+            _tableState = new LiveDataTable();
             _tableState.Source = new DataTableFromQuery(); //默认来源动态查询
             state.Value = _tableState;
         }
         else
         {
-            _tableState = (DynamicDataTable)state.Value;
+            _tableState = (LiveDataTable)state.Value;
         }
 
         _isFromQuery = MakeStateOfIsFromQuery();
@@ -36,11 +35,11 @@ internal sealed class DataTableEditDialog : Dialog
 
     private readonly DesignContext _designContext;
     private readonly DesignController _designController;
-    private readonly DynamicDataTable _tableState;
+    private readonly LiveDataTable _tableState;
     private readonly State<bool> _isFromQuery;
 
     private RxProxy<bool> MakeStateOfIsFromQuery() => new(
-        () => _tableState.Source.SourceType == DynamicDataTable.FromQuery,
+        () => _tableState.Source.SourceType == LiveDataTable.FromQuery,
         v =>
         {
             if (v)
@@ -92,7 +91,7 @@ internal sealed class DataTableEditDialog : Dialog
     private class DataTableFromQueryEditor : DataTableFromQueryEditorBase
     {
         public DataTableFromQueryEditor(DesignContext designContext, DesignController designController,
-            DynamicDataTable tableState)
+            LiveDataTable tableState)
             : base(designContext, (DataTableFromQuery)tableState.Source)
         {
             _designController = designController;
@@ -100,7 +99,7 @@ internal sealed class DataTableEditDialog : Dialog
         }
 
         private readonly DesignController _designController;
-        private readonly DynamicDataTable _tableState;
+        private readonly LiveDataTable _tableState;
 
         protected override void OnTargetChanged(State entityTarget)
         {
@@ -119,7 +118,7 @@ internal sealed class DataTableEditDialog : Dialog
     private class DataTableFromServiceEditor : DataTableFromServiceEditorBase
     {
         public DataTableFromServiceEditor(DesignContext designContext, DesignController designController,
-            DynamicDataTable tableState)
+            LiveDataTable tableState)
             : base(designContext, (DataTableFromService)tableState.Source)
         {
             _designController = designController;

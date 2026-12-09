@@ -10,9 +10,9 @@ namespace PixUI
     }
     
     [AttributeUsage(AttributeTargets.Class)]
-    public sealed class DynamicWidgetAttribute : Attribute
+    public sealed class LiveWidgetAttribute : Attribute
     {
-        public DynamicWidgetAttribute(string catalog = "", string name = "", string icon = "")
+        public LiveWidgetAttribute(string catalog = "", string name = "", string icon = "")
         {
             Catalog = catalog;
             Name = name;
@@ -25,9 +25,9 @@ namespace PixUI
     }
 
     [AttributeUsage(AttributeTargets.Property)]
-    public sealed class DynamicPropertyAttribute : Attribute
+    public sealed class LivePropertyAttribute : Attribute
     {
-        public DynamicPropertyAttribute(bool allowNull = false, bool initSetter = false, 
+        public LivePropertyAttribute(bool allowNull = false, bool initSetter = false, 
             object? initValue = null, string? editor = null)
         {
             AllowNull = allowNull;

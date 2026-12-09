@@ -1,5 +1,5 @@
 using System.Text;
-using AppBoxClient.Dynamic;
+using AppBoxClient.Live;
 using NUnit.Framework;
 
 namespace Tests.ClientUI;

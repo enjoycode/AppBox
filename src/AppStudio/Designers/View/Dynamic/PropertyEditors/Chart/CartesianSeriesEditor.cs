@@ -1,4 +1,4 @@
-using AppBoxClient.Dynamic;
+using AppBoxClient.Live;
 using AppBoxCore;
 using PixUI;
 using PixUI.Live;
@@ -6,10 +6,10 @@ using PixUI.Live.Design;
 
 namespace AppBoxDesign.PropertyEditors;
 
-internal abstract class CartesianSeriesEditor<T> : SingleChildWidget where T : IDynamicCartesianSeries
+internal abstract class CartesianSeriesEditor<T> : SingleChildWidget where T : ILiveCartesianSeries
 {
     protected CartesianSeriesEditor(State<T> state,
-        DataGridController<IDynamicCartesianSeries> dataGridController,
+        DataGridController<ILiveCartesianSeries> dataGridController,
         DesignElement element)
     {
         _state = state;
@@ -49,7 +49,7 @@ internal abstract class CartesianSeriesEditor<T> : SingleChildWidget where T : I
 
     private readonly State<T> _state;
     private readonly DesignElement _element;
-    private readonly DataGridController<IDynamicCartesianSeries> _dataGridController;
+    private readonly DataGridController<ILiveCartesianSeries> _dataGridController;
     private readonly Select<string> _fieldRef = null!;
 
     protected virtual IEnumerable<ValueTuple<string, State, Widget>> GetExtProps(State<T> state) { yield break; }
@@ -58,7 +58,7 @@ internal abstract class CartesianSeriesEditor<T> : SingleChildWidget where T : I
 
     private async void FetchDataSourceFields()
     {
-        _element.Data.TryGetPropertyValue(nameof(DynamicCartesianChart.DataSource), out var dataSourceValue);
+        _element.Data.TryGetPropertyValue(nameof(LiveCartesianChart.DataSource), out var dataSourceValue);
         if (dataSourceValue?.Value.Value is not string dsName || string.IsNullOrEmpty(dsName))
         {
             Notification.Warn("尚未设置DataSource");

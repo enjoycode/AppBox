@@ -23,7 +23,7 @@ internal sealed class BuildAppCommand : DesignCommand
             await Build(Context);
             Notification.Success($"构建应用成功");
             //TODO:**暂在这里重新构建动态组件工具箱
-            await DesignStore.RebuildDynamicToolbox();
+            await DesignStore.RebuildLiveToolbox();
         }
         catch (Exception ex)
         {
@@ -45,7 +45,7 @@ internal sealed class BuildAppCommand : DesignCommand
 
         //1.开始分析视图模型的直接引用关系，暂在这里包括所有动态组件
         await AnalyseView(ctx, homePage);
-        await foreach (var viewModelNode in GetAllDynamicWidgets(context))
+        await foreach (var viewModelNode in GetAllLiveWidgets(context))
         {
             await AnalyseView(ctx, viewModelNode);
         }
@@ -84,8 +84,8 @@ internal sealed class BuildAppCommand : DesignCommand
                 var viewModelName = $"{kv.Key.AppNode.Model.Name}.{kv.Key.Model.Name}";
                 //暂用json编码
                 var jsonData = JsonSerializer.SerializeToUtf8Bytes(kv.Value.Select(v => v.AssemblyName));
-                var asmFlag = ctx.GetModelInfo(kv.Key).IsDynamicWidget
-                    ? AssemblyPlatform.ViewDynamic
+                var asmFlag = ctx.GetModelInfo(kv.Key).IsLiveWidget
+                    ? AssemblyPlatform.LiveView
                     : AssemblyPlatform.None;
 
                 w.WriteByte((byte)asmFlag);
@@ -101,7 +101,7 @@ internal sealed class BuildAppCommand : DesignCommand
         await context.PublishService.UploadViewAssemblyMap(pipeWriter);
     }
 
-    private static async IAsyncEnumerable<ModelNode> GetAllDynamicWidgets(DesignContext context)
+    private static async IAsyncEnumerable<ModelNode> GetAllLiveWidgets(DesignContext context)
     {
         for (var i = 0; i < context.DesignTree.AppRootNode.Children.Count; i++)
         {
@@ -111,14 +111,14 @@ internal sealed class BuildAppCommand : DesignCommand
             foreach (var modelNode in viewModels)
             {
                 var viewModel = (ViewModel)modelNode.Model;
-                if (viewModel.ViewType == ViewModelType.PixUI)
+                if (viewModel.ViewType == ViewModelType.PixUICodeView)
                 {
                     var srcPrjId = context.ViewsProjectId;
                     var srcProject = context.Workspace.CurrentSolution.GetProject(srcPrjId);
                     var srcDocument = srcProject!.GetDocument(modelNode.RoslynDocumentId!)!;
                     var syntaxTree = await srcDocument.GetSyntaxTreeAsync();
                     if (syntaxTree == null) continue;
-                    var isDynamicWidget = false;
+                    var isLiveWidget = false;
                     var classDeclarations = (await syntaxTree.GetRootAsync())
                         .DescendantNodes()
                         .OfType<ClassDeclarationSyntax>();
@@ -127,15 +127,15 @@ internal sealed class BuildAppCommand : DesignCommand
                     {
                         if (TypeHelper.IsViewClass(classDeclaration, modelNode.AppName, viewModel.Name))
                         {
-                            if (ViewCsGenerator.CheckIsDynamicWidget(classDeclaration))
+                            if (ViewCsGenerator.CheckIsLiveWidget(classDeclaration))
                             {
-                                isDynamicWidget = true;
+                                isLiveWidget = true;
                                 break;
                             }
                         }
                     }
 
-                    if (isDynamicWidget)
+                    if (isLiveWidget)
                         yield return modelNode;
                 }
             }
@@ -327,7 +327,7 @@ internal sealed class BuildAppContext
             var usedModels = codegen.UsedModels
                 .Select(fullName => _context.DesignTree.FindModelNodeByFullName(fullName)!)
                 .ToList();
-            var modelInfo = new ModelInfo(modelNode, newTree, usedModels, codegen.IsDynamicWidget);
+            var modelInfo = new ModelInfo(modelNode, newTree, usedModels, codegen.IsLiveWidget);
             _modelCache.Add(modelInfo.ModelId, modelInfo);
             return modelInfo;
         }
@@ -402,7 +402,7 @@ internal sealed class BuildAppContext
     }
 
     public IEnumerable<ModelNode> GetAllViewModelNodes() => _modelCache.Values
-        .Where(c => c.ModelNode.Model is ViewModel { ViewType: ViewModelType.PixUI })
+        .Where(c => c.ModelNode.Model is ViewModel { ViewType: ViewModelType.PixUICodeView })
         .Select(c => c.ModelNode);
 
     public IList<AssemblyInfo> GetAllAssemblies() => _assemblyInfos.Values.Distinct().ToArray();
@@ -572,20 +572,20 @@ internal sealed class AssemblyInfo : IEqualityComparer<AssemblyInfo>
 
 internal sealed class ModelInfo
 {
-    public ModelInfo(ModelNode modelNode, SyntaxTree syntaxTree, IList<ModelNode> usages, bool isDynamicWidget = false)
+    public ModelInfo(ModelNode modelNode, SyntaxTree syntaxTree, IList<ModelNode> usages, bool isLiveWidget = false)
     {
         ModelNode = modelNode;
         SyntaxTree = syntaxTree;
         Usages = usages;
-        IsDynamicWidget = isDynamicWidget;
+        IsLiveWidget = isLiveWidget;
     }
 
     internal readonly ModelNode ModelNode;
 
     /// <summary>
-    /// 是否标记了DynamicWidgetAttribute的视图模型
+    /// 是否标记了LiveWidgetAttribute的视图模型
     /// </summary>
-    internal readonly bool IsDynamicWidget;
+    internal readonly bool IsLiveWidget;
 
     public ModelId ModelId => ModelNode.Model.Id;
 

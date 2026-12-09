@@ -10,7 +10,7 @@ internal partial class ViewCsGenerator
     {
         if (TypeHelper.IsViewClass(node, AppName, ViewModel.Name))
         {
-            IsDynamicWidget = CheckIsDynamicWidget(node);
+            IsLiveWidget = CheckIsLiveWidget(node);
             var updatedNode = (ClassDeclarationSyntax)base.VisitClassDeclaration(node)!;
             //实体工厂
             var entityFactoriesCode =
@@ -24,13 +24,13 @@ internal partial class ViewCsGenerator
     }
 
     /// <summary>
-    /// 是否标记了DynamicWidgetAttribute的视图模型
+    /// 是否标记了LiveWidgetAttribute的视图模型
     /// </summary>
-    internal static bool CheckIsDynamicWidget(ClassDeclarationSyntax node)
+    internal static bool CheckIsLiveWidget(ClassDeclarationSyntax node)
     {
         var attribute = TypeHelper.TryGetAttribute(node.AttributeLists, static a =>
         {
-            const string shortName = "DynamicWidget";
+            const string shortName = "LiveWidget";
             var name = a.Name.ToString();
             if (name == shortName) return true;
 

@@ -183,8 +183,8 @@ public static class MetaStoreExtensions
     /// <summary>
     /// 加载所有标为动态组件的视图模型的名称，用于设计时注册动态组件至工具箱
     /// </summary>
-    public static Task<string[]> LoadDynamicWidgetsAsync(this IMetaStore metaStore) =>
-        metaStore.LoadMetaNamesAsync((byte)MetaAssemblyType.ViewAssemblies, (byte)AssemblyPlatform.ViewDynamic);
+    public static Task<string[]> LoadLiveWidgetsAsync(this IMetaStore metaStore) =>
+        metaStore.LoadMetaNamesAsync((byte)MetaAssemblyType.ViewAssemblies, (byte)AssemblyPlatform.LiveView);
 
     /// <summary>
     /// 用于导出应用时获取当前的模型标识计数器

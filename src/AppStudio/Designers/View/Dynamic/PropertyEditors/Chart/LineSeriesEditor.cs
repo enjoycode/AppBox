@@ -1,4 +1,4 @@
-using AppBoxClient.Dynamic;
+using AppBoxClient.Live;
 using PixUI;
 using PixUI.Live.Design;
 
@@ -7,7 +7,7 @@ namespace AppBoxDesign.PropertyEditors;
 internal sealed class LineSeriesEditor : CartesianSeriesEditor<LineSeriesSettings>
 {
     public LineSeriesEditor(State<LineSeriesSettings> state,
-        DataGridController<IDynamicCartesianSeries> dataGridController,
+        DataGridController<ILiveCartesianSeries> dataGridController,
         DesignElement element) : base(state, dataGridController, element) { }
 
     protected override IEnumerable<(string, State, Widget)> GetExtProps(State<LineSeriesSettings> state)

@@ -46,16 +46,16 @@ internal sealed class DesignerPad : View
                     return entityDesigner;
                 case ModelType.View:
                     var viewModel = (ViewModel)modelNode.Model;
-                    if (viewModel.ViewType == ViewModelType.PixUI)
+                    if (viewModel.ViewType == ViewModelType.PixUICodeView)
                     {
-                        var viewDesigner = new ViewCodeDesigner(_designContext, modelNode);
+                        var viewDesigner = new CodeViewDesigner(_designContext, modelNode);
                         node.Designer = viewDesigner;
                         return viewDesigner;
                     }
 
-                    if (viewModel.ViewType == ViewModelType.PixUIDynamic)
+                    if (viewModel.ViewType == ViewModelType.PixUILiveView)
                     {
-                        var viewDesigner = new ViewDynamicDesigner(_designContext, modelNode);
+                        var viewDesigner = new LiveViewDesigner(_designContext, modelNode);
                         node.Designer = viewDesigner;
                         return viewDesigner;
                     }

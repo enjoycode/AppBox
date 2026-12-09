@@ -1,4 +1,4 @@
-using AppBoxClient.Dynamic;
+using AppBoxClient.Live;
 using PixUI;
 using PixUI.Live.Design;
 
@@ -6,7 +6,7 @@ namespace AppBoxDesign.PropertyEditors;
 
 internal sealed class CartesianSeriesDialog : Dialog
 {
-    public CartesianSeriesDialog(List<IDynamicCartesianSeries> list, DesignElement element)
+    public CartesianSeriesDialog(List<ILiveCartesianSeries> list, DesignElement element)
     {
         Title.Value = "Cartesian Series";
         Width = 580;
@@ -20,12 +20,12 @@ internal sealed class CartesianSeriesDialog : Dialog
         _current.Value = list.Count > 0 ? list[0] : null; //select the first row
     }
 
-    private readonly List<IDynamicCartesianSeries> _list;
+    private readonly List<ILiveCartesianSeries> _list;
     private readonly DesignElement _element;
     private readonly State<string?> _typeName = "Line";
-    private readonly DataGridController<IDynamicCartesianSeries> _dataGridController = new();
+    private readonly DataGridController<ILiveCartesianSeries> _dataGridController = new();
 
-    private readonly State<IDynamicCartesianSeries?> _current;
+    private readonly State<ILiveCartesianSeries?> _current;
     private readonly State<LineSeriesSettings> _currentLine = new LineSeriesSettings();
     private readonly State<ColumnSeriesSettings> _currentColumn = new ColumnSeriesSettings();
 
@@ -69,7 +69,7 @@ internal sealed class CartesianSeriesDialog : Dialog
             new Card
             {
                 Width = 250 + 8,
-                Child = new DataGrid<IDynamicCartesianSeries>(_dataGridController)
+                Child = new DataGrid<ILiveCartesianSeries>(_dataGridController)
                     .AddTextColumn("Type", c => c.SeriesType.ToString())
                     .AddTextColumn("YField", c => c.Field)
             },
@@ -78,7 +78,7 @@ internal sealed class CartesianSeriesDialog : Dialog
                 {
                     Child = new Container
                     {
-                        Child = new Conditional<IDynamicCartesianSeries?>(_current)
+                        Child = new Conditional<ILiveCartesianSeries?>(_current)
                             .When(r => r?.SeriesType == ChartSeriesType.Line,
                                 () => new LineSeriesEditor(_currentLine, _dataGridController, _element))
                             .When(r => r?.SeriesType == ChartSeriesType.Column,
@@ -105,7 +105,7 @@ internal sealed class CartesianSeriesDialog : Dialog
     {
         if (string.IsNullOrEmpty(_typeName.Value)) return;
 
-        IDynamicCartesianSeries? newSeries = _typeName.Value switch
+        ILiveCartesianSeries? newSeries = _typeName.Value switch
         {
             "Line" => new LineSeriesSettings(),
             "Column" => new ColumnSeriesSettings(),

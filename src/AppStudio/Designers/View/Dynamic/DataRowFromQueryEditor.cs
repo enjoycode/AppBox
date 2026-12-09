@@ -1,6 +1,5 @@
 using AppBoxCore;
 using PixUI;
-using PixUI.Dynamic;
 using PixUI.Live;
 using PixUI.Live.Design;
 
@@ -13,7 +12,7 @@ internal sealed class DataRowFromQueryEditor : View
         _designContext = designContext;
         _designController = designController;
         _state = state;
-        _dataRow = (DynamicDataRow)state.Value!;
+        _dataRow = (LiveDataRow)state.Value!;
         _entityTarget = MakeStateOfRoot();
 
         Child = BuildBody();
@@ -26,7 +25,7 @@ internal sealed class DataRowFromQueryEditor : View
     private readonly DesignContext _designContext;
     private readonly DesignController _designController;
     private readonly LiveState _state;
-    private readonly DynamicDataRow _dataRow;
+    private readonly LiveDataRow _dataRow;
     private readonly TreeController<EntityMember> _treeController = new();
     private readonly DataGridController<DynamicQuery.SelectItem> _selectsController = new();
     private DataRowFromQuery RowFromQuery => (DataRowFromQuery)_dataRow.Source;

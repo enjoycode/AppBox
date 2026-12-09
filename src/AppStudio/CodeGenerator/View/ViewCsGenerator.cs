@@ -49,9 +49,9 @@ internal sealed partial class ViewCsGenerator : CSharpSyntaxRewriter, ICodeGener
     private readonly bool _forPreview;
 
     /// <summary>
-    /// 是否标记了DynamicWidgetAttribute的视图模型
+    /// 是否标记了LiveWidgetAttribute的视图模型
     /// </summary>
-    internal bool IsDynamicWidget;
+    internal bool IsLiveWidget;
 
     /// <summary>
     /// 转换生成运行时的SyntaxTree

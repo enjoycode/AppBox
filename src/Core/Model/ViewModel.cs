@@ -4,10 +4,8 @@ namespace AppBoxCore;
 
 public enum ViewModelType
 {
-    PixUI,
-    PixUIDynamic,
-    Vue,
-    VueDynamic
+    PixUICodeView,
+    PixUILiveView,
 }
 
 /// <summary>
@@ -17,7 +15,7 @@ public sealed class ViewModel : ModelBase
 {
     public ViewModel() { }
 
-    public ViewModel(ModelId id, string name, ViewModelType type = ViewModelType.PixUI) : base(id, name)
+    public ViewModel(ModelId id, string name, ViewModelType type = ViewModelType.PixUICodeView) : base(id, name)
     {
         Debug.Assert(id.Type == ModelType.View);
         ViewType = type;
