@@ -1,6 +1,6 @@
 using AppBoxClient.Dynamic;
 using PixUI;
-using PixUI.Dynamic.Design;
+using PixUI.Live.Design;
 
 namespace AppBoxDesign.PropertyEditors;
 

@@ -2,6 +2,7 @@ using AppBoxCore;
 using AppBoxDesign;
 using LiveChartsCore;
 using PixUI.Dynamic;
+using PixUI.Live;
 
 namespace AppBoxClient.Dynamic;
 
@@ -12,7 +13,7 @@ public interface IDynamicChartSeries : IBinSerializable
     /// <summary>
     /// 生成运行时的Series
     /// </summary>
-    IEnumerable<ISeries> Build(IDynamicContext dynamicContext, DataTable list);
+    IEnumerable<ISeries> Build(ILiveContext dynamicContext, DataTable list);
 }
 
 public interface IDynamicCartesianSeries : IDynamicChartSeries

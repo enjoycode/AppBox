@@ -11,24 +11,25 @@ internal abstract class ListEditorBase<T> : SingleChildWidget
         DataSources = (IList<T>)PropertyItem.ValueGetter()!;
         if (DataSources.Count > 0) SelectedIndex.Value = 0; //默认选择第一项
 
-        Height = 100;
-
         Child = new Column()
         {
             Spacing = 5,
             Alignment = HorizontalAlignment.Left,
             Children =
             [
-                new ButtonGroup()
+                new Container()
                 {
                     Height = CmdBarHeight,
-                    Children =
-                    [
-                        new Button(icon: MaterialIcons.Add)
-                            { Width = _buttonWidth, OnTap = _ => OnAdd() }.RefBy(ref AddButton),
-                        new Button(icon: MaterialIcons.Edit) { Width = _buttonWidth, OnTap = _ => OnEdit() },
-                        new Button(icon: MaterialIcons.Remove) { Width = _buttonWidth, OnTap = _ => OnRemove() }
-                    ]
+                    Child = new ButtonGroup()
+                    {
+                        Children =
+                        [
+                            new Button(icon: MaterialIcons.Add)
+                                { Width = _buttonWidth, OnTap = _ => OnAdd() }.RefBy(ref AddButton),
+                            new Button(icon: MaterialIcons.Edit) { Width = _buttonWidth, OnTap = _ => OnEdit() },
+                            new Button(icon: MaterialIcons.Remove) { Width = _buttonWidth, OnTap = _ => OnRemove() }
+                        ]
+                    },
                 },
 
                 new ListView<T>(
@@ -43,7 +44,7 @@ internal abstract class ListEditorBase<T> : SingleChildWidget
     }
 
     private const float CmdBarHeight = 20;
-    private readonly State<float> _buttonWidth = 20;
+    private readonly State<float?> _buttonWidth = 20;
     protected readonly Button AddButton = null!;
     protected readonly IDiagramProperty PropertyItem;
     protected readonly IList<T> DataSources;
@@ -71,6 +72,8 @@ internal abstract class ListEditorBase<T> : SingleChildWidget
     {
         _listController.DataSource = DataSources; //TODO: use Refresh()
     }
+
+    protected override float? GetHeight() => 100;
 
     public override void OnPaint(ICanvas canvas, IDirtyArea? area = null)
     {

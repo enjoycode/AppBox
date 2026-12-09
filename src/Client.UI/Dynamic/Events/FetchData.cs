@@ -1,6 +1,7 @@
 using AppBoxCore;
 using PixUI;
 using PixUI.Dynamic;
+using PixUI.Live;
 
 namespace AppBoxClient.Dynamic.Events;
 
@@ -26,7 +27,7 @@ public sealed class FetchData : IEventAction, IBinSerializable
         DataSource = rs.ReadString() ?? string.Empty;
     }
 
-    public void Run(IDynamicContext dynamicContext, object? eventArg = null)
+    public void Run(ILiveContext dynamicContext, object? eventArg = null)
     {
         var state = dynamicContext.FindState(DataSource);
         if (state == null)

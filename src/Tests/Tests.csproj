@@ -53,7 +53,7 @@
     </ItemGroup>
 
     <ItemGroup>
-      <ProjectReference Include="..\..\ext\PixUI\src\PixUI.Dynamic.Design\PixUI.Dynamic.Design.csproj" />
+      <ProjectReference Include="..\..\ext\PixUI\src\PixUI.Live.Design\PixUI.Live.Design.csproj" />
       <ProjectReference Include="..\..\ext\PixUI\src\PixUI\PixUI.csproj" />
       <ProjectReference Include="..\AppStudio\AppStudio.csproj" />
       <ProjectReference Include="..\Client.UI\Client.UI.csproj" />

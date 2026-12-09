@@ -31,10 +31,7 @@ internal sealed class BottomPad : View
 
     private static Widget BuildTab(string title, State<bool> isSelected)
     {
-        var textColor = RxComputed<Color>.Make(isSelected,
-            selected => selected ? Theme.FocusedColor : Colors.Black
-        );
-
+        var textColor = isSelected.ToComputed(s => s ? Theme.FocusedColor.Value : Colors.Black);
         return new Text(title) { TextColor = textColor };
     }
 
@@ -50,7 +47,7 @@ internal sealed class BottomPad : View
             .AddButtonColumn("Goto",
                 (p, _) => new Button(icon: MaterialIcons.NextPlan)
                 {
-                    Style = ButtonStyle.Transparent,
+                    Fill = ButtonFill.Transparent,
                     Shape = ButtonShape.Pills,
                     FontSize = 20,
                     OnTap = _ => _designStore.GotoProblem(p)
@@ -61,7 +58,7 @@ internal sealed class BottomPad : View
             .AddButtonColumn("Goto",
                 (p, _) => new Button(icon: MaterialIcons.NextPlan)
                 {
-                    Style = ButtonStyle.Transparent,
+                    Fill = ButtonFill.Transparent,
                     Shape = ButtonShape.Pills,
                     FontSize = 20,
                     OnTap = _ => _designStore.GotoReference(p)

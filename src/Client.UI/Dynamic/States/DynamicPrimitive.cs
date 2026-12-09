@@ -1,4 +1,5 @@
 using AppBoxCore;
+using PixUI.Live;
 
 namespace PixUI.Dynamic;
 
@@ -15,11 +16,11 @@ public enum DynamicPrimitiveSource
     Expression
 }
 
-public sealed class DynamicPrimitive : IDynamicPrimitive, IBinSerializable
+public sealed class DynamicPrimitive : ILivePrimitive, IBinSerializable
 {
     private State? _runtimeState;
     private object? _expressionValue;
-    private IDynamicContext? _cachedContext; //Only for Expression
+    private ILiveContext? _cachedContext; //Only for Expression
     private object? _value;
 
     public DynamicPrimitiveSource Source { get; set; }
@@ -59,7 +60,7 @@ public sealed class DynamicPrimitive : IDynamicPrimitive, IBinSerializable
     /// <summary>
     /// 设置表达式值
     /// </summary>
-    private void InitExpressionValue(IDynamicContext ctx)
+    private void InitExpressionValue(ILiveContext ctx)
     {
         _cachedContext = ctx;
 
@@ -84,14 +85,14 @@ public sealed class DynamicPrimitive : IDynamicPrimitive, IBinSerializable
         }
     }
 
-    public object? GetDesignValue(IDynamicContext ctx)
+    public object? GetDesignValue(ILiveContext ctx)
     {
         if (Source == DynamicPrimitiveSource.Expression && _expressionValue == null)
             InitExpressionValue(ctx);
         return ProxyValue;
     }
 
-    public State GetRuntimeState(IDynamicContext ctx, DynamicState state)
+    public State GetRuntimeState(ILiveContext ctx, LiveState state)
     {
         if (_runtimeState != null) return _runtimeState;
 
@@ -101,12 +102,12 @@ public sealed class DynamicPrimitive : IDynamicPrimitive, IBinSerializable
         //暂用RxProxy<>包装Value,考虑根据上下文确定运行时使用RxValue<>
         _runtimeState = state.Type switch
         {
-            DynamicStateType.String => new RxProxy<string>(() => (ProxyValue as string) ?? string.Empty,
+            LiveStateType.String => new RxProxy<string>(() => (ProxyValue as string) ?? string.Empty,
                 v => ProxyValue = v),
-            DynamicStateType.Int => (state.AllowNull
+            LiveStateType.Int => (state.AllowNull
                 ? new RxProxy<int?>(() => (int?)ProxyValue, v => ProxyValue = v)
                 : new RxProxy<int>(() => ProxyValue == null ? 0 : (int)ProxyValue, v => ProxyValue = v)),
-            DynamicStateType.DateTime => (state.AllowNull
+            LiveStateType.DateTime => (state.AllowNull
                 ? new RxProxy<DateTime?>(() => (DateTime?)ProxyValue, v => ProxyValue = v)
                 : new RxProxy<DateTime>(() => ProxyValue == null ? default : (DateTime)ProxyValue,
                     v => ProxyValue = v)),
@@ -116,11 +117,11 @@ public sealed class DynamicPrimitive : IDynamicPrimitive, IBinSerializable
         return _runtimeState;
     }
 
-    public void CopyFrom(IDynamicContext otherCtx, DynamicState otherState)
+    public void CopyFrom(ILiveContext otherCtx, LiveState otherState)
     {
         if (Source == DynamicPrimitiveSource.Expression)
             throw new NotSupportedException("Can't copy to Expression");
-        if (otherState.Value is not IDynamicPrimitive otherPrimitive)
+        if (otherState.Value is not ILivePrimitive otherPrimitive)
             throw new NotSupportedException($"{nameof(DynamicPrimitive)} cannot copy from other: {otherState.Type}");
 
         var otherRuntimeState = otherPrimitive.GetRuntimeState(otherCtx, otherState);

@@ -143,11 +143,10 @@ internal sealed class ServiceDesigner : View, IDebuggableCodeDesigner
         }
     }
 
-    public override void Dispose()
+    protected override void DisposeInternal()
     {
         _codeEditorController.Document.DocumentChanged -= OnDocumentChanged;
-
-        base.Dispose();
+        base.DisposeInternal();
     }
 
     public Widget? GetOutlinePad() => null;
@@ -177,10 +176,7 @@ internal sealed class ServiceDesigner : View, IDebuggableCodeDesigner
                 new TextLocation(problem.EndColumn, problem.EndLine));
     }
 
-    public Task SaveAsync()
-    {
-        return ModelNode.SaveAsync(null);
-    }
+    public Task SaveAsync() { return ModelNode.SaveAsync(null); }
 
     public async Task RefreshAsync()
     {

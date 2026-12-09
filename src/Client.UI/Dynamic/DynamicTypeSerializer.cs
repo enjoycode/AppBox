@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using PixUI;
 using PixUI.Dynamic;
+using PixUI.Live;
 
 namespace AppBoxClient.Dynamic;
 
@@ -46,7 +47,7 @@ public static class DynamicTypeSerializer
     internal const string TYPE_PROPERTY = "$TYPE";
     internal const string EVENT_PROPERTY = "$EVENT";
 
-    public static DynamicBackground? ReadBackground<TReader>(this ref TReader reader)
+    public static LiveViewBackground? ReadBackground<TReader>(this ref TReader reader)
         where TReader : struct, IInputStream
     {
         var len = reader.ReadVariant();
@@ -54,14 +55,14 @@ public static class DynamicTypeSerializer
 
         var imgData = new byte[len];
         reader.ReadBytes(imgData);
-        return new DynamicBackground() { ImageData = imgData };
+        return new LiveViewBackground() { ImageData = imgData };
     }
 
-    public static List<DynamicState> ReadStates<TReader>(this ref TReader reader,
-        Func<DynamicStateType, IDynamicStateValue> stateFactory) where TReader : struct, IInputStream
+    public static List<LiveState> ReadStates<TReader>(this ref TReader reader,
+        Func<LiveStateType, ILiveStateValue> stateFactory) where TReader : struct, IInputStream
     {
         var count = reader.ReadVariant();
-        var states = new List<DynamicState>(count);
+        var states = new List<LiveState>(count);
         for (var i = 0; i < count; i++)
         {
             states.Add(reader.ReadState(stateFactory));
@@ -70,12 +71,12 @@ public static class DynamicTypeSerializer
         return states;
     }
 
-    public static DynamicState ReadState<TReader>(this ref TReader reader,
-        Func<DynamicStateType, IDynamicStateValue> stateFactory)
+    public static LiveState ReadState<TReader>(this ref TReader reader,
+        Func<LiveStateType, ILiveStateValue> stateFactory)
         where TReader : struct, IInputStream
     {
-        var state = new DynamicState() { Name = reader.ReadString()! };
-        state.Type = (DynamicStateType)reader.ReadByte();
+        var state = new LiveState() { Name = reader.ReadString()! };
+        state.Type = (LiveStateType)reader.ReadByte();
         state.AllowNull = reader.ReadBool();
         var hasValue = reader.ReadBool();
         if (hasValue)
@@ -93,10 +94,10 @@ public static class DynamicTypeSerializer
         return state;
     }
 
-    public static DynamicValue ReadDynamicValue<TReader>(this ref TReader reader, DynamicPropertyMeta propertyMeta)
+    public static LiveValue ReadDynamicValue<TReader>(this ref TReader reader, LivePropertyMeta propertyMeta)
         where TReader : struct, IInputStream
     {
-        var v = new DynamicValue();
+        var v = new LiveValue();
         v.From = (ValueSource)reader.ReadByte();
 
         var isNull = reader.ReadBool();
@@ -125,7 +126,7 @@ public static class DynamicTypeSerializer
         var actionName = reader.ReadString();
         if (string.IsNullOrEmpty(actionName)) return new EventValue() { Name = name, Action = null! };
 
-        var action = DynamicWidgetManager.EventActionManager.Create(actionName);
+        var action = LiveWidgetManager.EventActionManager.Create(actionName);
         if (action is IBinSerializable serializable)
             serializable.ReadFrom(ref reader);
         else

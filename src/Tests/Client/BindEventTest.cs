@@ -6,6 +6,7 @@ using AppBoxClient.Utils;
 using NUnit.Framework;
 using PixUI;
 using PixUI.Dynamic;
+using PixUI.Live;
 
 namespace Tests.ClientUI;
 
@@ -33,7 +34,7 @@ public class BindEventTest
         var runMethodInfo = typeof(IEventAction).GetMethod(nameof(IEventAction.Run))!;
         
         //构建Run表达式, eg:  _ => eventAction.Run(context)
-        var contextArg = Expression.Parameter(typeof(IDynamicContext), "context");
+        var contextArg = Expression.Parameter(typeof(ILiveContext), "context");
         var widgetArg = Expression.Parameter(typeof(Widget), "widget");
         var eventActionArg = Expression.Parameter(typeof(IEventAction), "eventAction");
         ParameterExpression[]? runParameters = null;
@@ -55,7 +56,7 @@ public class BindEventTest
         var memberAccess = Expression.MakeMemberAccess(castWidget, eventPropInfo);
         var assignExpression = Expression.Assign(memberAccess, runExpression);
 
-        var lambda = Expression.Lambda<Action<IDynamicContext, Widget, IEventAction>>(
+        var lambda = Expression.Lambda<Action<ILiveContext, Widget, IEventAction>>(
             assignExpression, contextArg, widgetArg, eventActionArg);
             //.Compile();
     }

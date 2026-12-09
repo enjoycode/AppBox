@@ -4,7 +4,7 @@ using PixUI.LiveCharts.Painting;
 using LiveChartsCore;
 using LiveChartsCore.Measure;
 using PixUI;
-using PixUI.Dynamic;
+using PixUI.Live;
 
 namespace AppBoxClient.Dynamic;
 
@@ -19,7 +19,7 @@ public sealed class DynamicPieChart : SingleChildWidget, IDataSourceBinder
     private readonly PieChart _chart;
     private PieSeriesSettings? _series;
     private string? _dataSource;
-    private IDynamicContext? _dynamicContext;
+    private ILiveContext? _dynamicContext;
 
     public string? DataSource
     {
@@ -99,7 +99,7 @@ public sealed class DynamicPieChart : SingleChildWidget, IDataSourceBinder
             _chart.EasingFunction = null; //disable animation in design time
 
         //监听目标数据集变更
-        _dynamicContext = FindParent(w => w is IDynamicContext) as IDynamicContext;
+        _dynamicContext = FindParent(w => w is ILiveContext) as ILiveContext;
         _dynamicContext?.BindToDataSource(this, _dataSource);
 
         OnSeriesChanged();

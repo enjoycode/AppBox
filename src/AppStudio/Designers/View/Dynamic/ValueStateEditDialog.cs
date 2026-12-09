@@ -1,12 +1,13 @@
 using AppBoxDesign.CodeGenerator;
 using PixUI;
 using PixUI.Dynamic;
+using PixUI.Live;
 
 namespace AppBoxDesign;
 
 internal sealed class ValueStateEditDialog : Dialog
 {
-    public ValueStateEditDialog(DynamicState state)
+    public ValueStateEditDialog(LiveState state)
     {
         Title.Value = "State Settings";
         Width = 500;
@@ -23,7 +24,7 @@ internal sealed class ValueStateEditDialog : Dialog
         _value.Value = _primitive.Value?.ToString() ?? string.Empty; //TODO: Expression to Code
     }
 
-    private readonly DynamicState _state;
+    private readonly LiveState _state;
     private readonly DynamicPrimitive _primitive;
     private readonly State<bool> _isExpression;
     private readonly State<bool> _allowNull;
@@ -81,12 +82,12 @@ internal sealed class ValueStateEditDialog : Dialog
         {
             _primitive.Value = _state.Type switch
             {
-                DynamicStateType.String => _value.Value,
-                DynamicStateType.Int => int.Parse(_value.Value),
-                DynamicStateType.Float => float.Parse(_value.Value),
-                DynamicStateType.Double => double.Parse(_value.Value),
-                DynamicStateType.DateTime => DateTime.Parse(_value.Value),
-                DynamicStateType.DataTable => throw new InvalidOperationException(),
+                LiveStateType.String => _value.Value,
+                LiveStateType.Int => int.Parse(_value.Value),
+                LiveStateType.Float => float.Parse(_value.Value),
+                LiveStateType.Double => double.Parse(_value.Value),
+                LiveStateType.DateTime => DateTime.Parse(_value.Value),
+                LiveStateType.DataTable => throw new InvalidOperationException(),
                 _ => throw new NotImplementedException()
             };
         }

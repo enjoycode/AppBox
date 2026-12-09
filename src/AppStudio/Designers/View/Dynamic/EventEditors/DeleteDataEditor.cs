@@ -1,13 +1,13 @@
 using AppBoxClient.Dynamic.Events;
 using PixUI;
-using PixUI.Dynamic;
-using PixUI.Dynamic.Design;
+using PixUI.Live;
+using PixUI.Live.Design;
 
 namespace AppBoxDesign.EventEditors;
 
 internal sealed class DeleteDataEditor : SingleChildWidget
 {
-    public DeleteDataEditor(DesignElement element, DynamicEventMeta eventMeta, IEventAction eventAction)
+    public DeleteDataEditor(DesignElement element, LiveEventMeta eventMeta, IEventAction eventAction)
     {
         var action = (DeleteData)eventAction;
 

@@ -1,13 +1,13 @@
 using AppBoxClient.Dynamic.Events;
 using PixUI;
-using PixUI.Dynamic;
-using PixUI.Dynamic.Design;
+using PixUI.Live;
+using PixUI.Live.Design;
 
 namespace AppBoxDesign.EventEditors;
 
 internal sealed class FetchDataEditor : SingleChildWidget
 {
-    public FetchDataEditor(DesignElement element, DynamicEventMeta eventMeta, IEventAction eventAction)
+    public FetchDataEditor(DesignElement element, LiveEventMeta eventMeta, IEventAction eventAction)
     {
         var action = (FetchData)eventAction;
 

@@ -1,8 +1,9 @@
 using AppBoxCore;
+using PixUI.Live;
 
 namespace PixUI.Dynamic;
 
-internal sealed class DataCellProxy : IDynamicPrimitive
+internal sealed class DataCellProxy : ILivePrimitive
 {
     public DataCellProxy(DataRow row, string name)
     {
@@ -14,25 +15,25 @@ internal sealed class DataCellProxy : IDynamicPrimitive
     private readonly string _name;
     private State? _runtimeState;
 
-    public void CopyFrom(IDynamicContext otherCtx, DynamicState otherState)
+    public void CopyFrom(ILiveContext otherCtx, LiveState otherState)
     {
-        if (otherState.Value is not IDynamicPrimitive otherPrimitive)
+        if (otherState.Value is not ILivePrimitive otherPrimitive)
             throw new NotSupportedException($"{nameof(DataCellProxy)} cannot copy from other: {otherState.Type}");
 
         var otherRuntimeState = otherPrimitive.GetRuntimeState(otherCtx, otherState);
         _row[_name] = otherState.Type switch
         {
-            DynamicStateType.String => ((State<string>)otherRuntimeState).Value,
-            DynamicStateType.Int => otherState.AllowNull
+            LiveStateType.String => ((State<string>)otherRuntimeState).Value,
+            LiveStateType.Int => otherState.AllowNull
                 ? ((State<int?>)otherRuntimeState).Value
                 : ((State<int>)otherRuntimeState).Value,
-            DynamicStateType.Float => otherState.AllowNull
+            LiveStateType.Float => otherState.AllowNull
                 ? ((State<float?>)otherRuntimeState).Value
                 : ((State<float>)otherRuntimeState).Value,
-            DynamicStateType.Double => otherState.AllowNull
+            LiveStateType.Double => otherState.AllowNull
                 ? ((State<double?>)otherRuntimeState).Value
                 : ((State<double>)otherRuntimeState).Value,
-            DynamicStateType.DateTime => otherState.AllowNull
+            LiveStateType.DateTime => otherState.AllowNull
                 ? ((State<DateTime?>)otherRuntimeState).Value
                 : ((State<DateTime>)otherRuntimeState).Value,
             _ => throw new NotImplementedException($"{otherState.Type} is not implemented"),
@@ -40,7 +41,7 @@ internal sealed class DataCellProxy : IDynamicPrimitive
         //这里暂不通知值更新
     }
 
-    public object? GetDesignValue(IDynamicContext ctx)
+    public object? GetDesignValue(ILiveContext ctx)
     {
         return _row.HasValue(_name) ? _row[_name].BoxedValue : null;
     }
@@ -50,20 +51,20 @@ internal sealed class DataCellProxy : IDynamicPrimitive
         _runtimeState?.NotifyValueChanged();
     }
 
-    public State GetRuntimeState(IDynamicContext ctx, DynamicState state)
+    public State GetRuntimeState(ILiveContext ctx, LiveState state)
     {
         if (_runtimeState != null) return _runtimeState;
 
         _runtimeState = state.Type switch
         {
-            DynamicStateType.String => new RxProxy<string>(
+            LiveStateType.String => new RxProxy<string>(
                 () => _row.HasValue(_name) ? _row[_name].StringValue! : string.Empty,
                 v =>
                 {
                     _row[_name] = v;
                     _runtimeState?.NotifyValueChanged();
                 }),
-            DynamicStateType.Int => (state.AllowNull
+            LiveStateType.Int => (state.AllowNull
                 ? new RxProxy<int?>(
                     () => _row.HasValue(_name) ? _row[_name].NullableIntValue : null,
                     v =>
@@ -78,7 +79,7 @@ internal sealed class DataCellProxy : IDynamicPrimitive
                         _row[_name] = v;
                         _runtimeState?.NotifyValueChanged();
                     })),
-            DynamicStateType.Float => (state.AllowNull
+            LiveStateType.Float => (state.AllowNull
                 ? new RxProxy<float?>(
                     () => _row.HasValue(_name) ? _row[_name].NullableFloatValue : null,
                     v =>
@@ -93,7 +94,7 @@ internal sealed class DataCellProxy : IDynamicPrimitive
                         _row[_name] = v;
                         _runtimeState?.NotifyValueChanged();
                     })),
-            DynamicStateType.Double => (state.AllowNull
+            LiveStateType.Double => (state.AllowNull
                 ? new RxProxy<double?>(
                     () => _row.HasValue(_name) ? _row[_name].NullableDoubleValue : null,
                     v =>
@@ -108,7 +109,7 @@ internal sealed class DataCellProxy : IDynamicPrimitive
                         _row[_name] = v;
                         _runtimeState?.NotifyValueChanged();
                     })),
-            DynamicStateType.DateTime => (state.AllowNull
+            LiveStateType.DateTime => (state.AllowNull
                 ? new RxProxy<DateTime?>(
                     () => _row.HasValue(_name) ? _row[_name].NullableDateTimeValue : null,
                     v =>

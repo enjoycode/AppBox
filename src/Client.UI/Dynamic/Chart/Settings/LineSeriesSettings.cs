@@ -4,6 +4,7 @@ using PixUI.LiveCharts;
 using LiveChartsCore;
 using LiveChartsCore.Kernel;
 using PixUI.Dynamic;
+using PixUI.Live;
 
 namespace AppBoxClient.Dynamic;
 
@@ -28,7 +29,7 @@ public sealed class LineSeriesSettings : LineSeriesBase, IDynamicCartesianSeries
         };
     }
 
-    public IEnumerable<ISeries> Build(IDynamicContext dynamicContext, DataTable list)
+    public IEnumerable<ISeries> Build(ILiveContext dynamicContext, DataTable list)
     {
         var res = new LineSeries<DataRow>
         {

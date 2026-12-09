@@ -2,6 +2,7 @@ using AppBoxCore;
 using LiveChartsCore.Measure;
 using PixUI;
 using PixUI.Dynamic;
+using PixUI.Live;
 
 namespace AppBoxClient.Dynamic;
 
@@ -36,41 +37,41 @@ public static class DynamicInitiator
         const string dataCatalog = "Data";
 
         //初始化事件行为管理器
-        DynamicWidgetManager.TryInitEventActionManager(() => new EventActionManager());
+        LiveWidgetManager.TryInitEventActionManager(() => new EventActionManager());
 
         //注册表格动态组件
-        DynamicWidgetManager.Register<DynamicTableView>(MaterialIcons.GridOn,
+        LiveWidgetManager.Register(LiveWidgetMeta.Make<DynamicTableView>(MaterialIcons.GridOn,
             catalog: dataCatalog,
             name: "Table",
             properties:
             [
-                new(nameof(DynamicTableView.DataSource), typeof(string), true, editorName: DataSourceEditorName),
-                new(nameof(DynamicTableView.Columns), typeof(TableColumnSettings[]), true),
-                new(nameof(DynamicTableView.Footer), typeof(TableFooterCell[]), true),
-                new(nameof(DynamicTableView.Styles), typeof(TableStyles), true)
-            ]);
+                (nameof(DynamicTableView.DataSource), false, null, DataSourceEditorName),
+                (nameof(DynamicTableView.Columns), false, null, null),
+                (nameof(DynamicTableView.Footer), false, null, null),
+                (nameof(DynamicTableView.Styles), false, null, null)
+            ]));
 
         //注册图表动态组件
-        DynamicWidgetManager.Register<DynamicCartesianChart>(MaterialIcons.BarChart,
+        LiveWidgetManager.Register(LiveWidgetMeta.Make<DynamicCartesianChart>(MaterialIcons.BarChart,
             catalog: dataCatalog,
             name: "CartesianChart",
             properties:
             [
-                new(nameof(DynamicCartesianChart.DataSource), typeof(string), true, editorName: DataSourceEditorName),
-                new(nameof(DynamicCartesianChart.Series), typeof(IDynamicCartesianSeries[]), true),
-                new(nameof(DynamicCartesianChart.XAxes), typeof(ChartAxisSettings[]), true),
-                new(nameof(DynamicCartesianChart.YAxes), typeof(ChartAxisSettings[]), true)
-            ]);
-        DynamicWidgetManager.Register<DynamicPieChart>(MaterialIcons.PieChart,
+                (nameof(DynamicCartesianChart.DataSource), false, null, editorName: DataSourceEditorName),
+                (nameof(DynamicCartesianChart.Series), false, null, null),
+                (nameof(DynamicCartesianChart.XAxes), false, null, null),
+                (nameof(DynamicCartesianChart.YAxes), false, null, null)
+            ]));
+        LiveWidgetManager.Register(LiveWidgetMeta.Make<DynamicPieChart>(MaterialIcons.PieChart,
             catalog: dataCatalog,
             name: "PieChart",
             properties:
             [
-                new(nameof(DynamicPieChart.DataSource), typeof(string), true, editorName: DataSourceEditorName),
-                new(nameof(DynamicPieChart.Series), typeof(PieSeriesSettings), true),
-                new(nameof(DynamicPieChart.LegendPosition), typeof(LegendPosition), false),
-                new(nameof(DynamicPieChart.LegendColor), typeof(Color), true)
-            ]);
+                (nameof(DynamicPieChart.DataSource), false, null, DataSourceEditorName),
+                (nameof(DynamicPieChart.Series), false, null, null),
+                (nameof(DynamicPieChart.LegendPosition), false, null, null),
+                (nameof(DynamicPieChart.LegendColor), false, null, null)
+            ]));
     }
 
     private static async Task LoadDynamicWidgets()
@@ -82,7 +83,7 @@ public static class DynamicInitiator
             var widgetType = await AppAssemblies.TryGetViewType(viewModelName);
             if (widgetType == null) continue;
 
-            DynamicWidgetManager.Register(widgetType, true);
+            LiveWidgetManager.Register(widgetType, true);
         }
     }
 
@@ -96,15 +97,15 @@ public static class DynamicInitiator
             var widgetType = await AppAssemblies.TryGetViewType(viewModelName);
             if (widgetType == null) continue;
 
-            DynamicWidgetManager.Register(widgetType, true);
+            LiveWidgetManager.Register(widgetType, true);
         }
         //TODO：DynamicWidgetManager移除不存在的
     }
 
-    public static IDynamicStateValue CreateStateValue(DynamicStateType stateType) => stateType switch
+    public static ILiveStateValue CreateStateValue(LiveStateType stateType) => stateType switch
     {
-        DynamicStateType.DataTable => new DynamicDataTable(),
-        DynamicStateType.DataRow => new DynamicDataRow(),
+        LiveStateType.DataTable => new DynamicDataTable(),
+        LiveStateType.DataRow => new DynamicDataRow(),
         _ => new DynamicPrimitive()
     };
 }

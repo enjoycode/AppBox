@@ -1,6 +1,7 @@
 using PixUI;
 using PixUI.Dynamic;
-using PixUI.Dynamic.Design;
+using PixUI.Live;
+using PixUI.Live.Design;
 
 namespace AppBoxDesign;
 
@@ -9,7 +10,7 @@ namespace AppBoxDesign;
 /// </summary>
 internal sealed class DataTableEditDialog : Dialog
 {
-    public DataTableEditDialog(DesignContext designContext, DesignController designController, DynamicState state)
+    public DataTableEditDialog(DesignContext designContext, DesignController designController, LiveState state)
     {
         Title.Value = "DataTable Settings";
         Width = 630;
@@ -30,7 +31,7 @@ internal sealed class DataTableEditDialog : Dialog
         }
 
         _isFromQuery = MakeStateOfIsFromQuery();
-        _isFromQuery.AddListener(_ => _tableState.Reset()); //改变数据源类型重置绑定组件的相关配置
+        _isFromQuery.AddListener(this, (_, _) => _tableState.Reset()); //改变数据源类型重置绑定组件的相关配置
     }
 
     private readonly DesignContext _designContext;
@@ -107,7 +108,7 @@ internal sealed class DataTableEditDialog : Dialog
             _tableState.Reset();
         }
 
-        protected override string[] FindStates(DynamicStateType type, bool allowNull)
+        protected override string[] FindStates(LiveStateType type, bool allowNull)
         {
             return _designController.FindPrimitiveStates(type, allowNull)
                 .Select(state => state.Name)
@@ -126,7 +127,7 @@ internal sealed class DataTableEditDialog : Dialog
 
         private readonly DesignController _designController;
 
-        protected override string[] FindStates(DynamicStateType type, bool allowNull)
+        protected override string[] FindStates(LiveStateType type, bool allowNull)
         {
             return _designController.FindPrimitiveStates(type, allowNull)
                 .Select(s => s.Name)

@@ -1,6 +1,7 @@
 using AppBoxCore;
 using PixUI;
 using PixUI.Dynamic;
+using PixUI.Live;
 
 namespace AppBoxDesign;
 
@@ -11,7 +12,7 @@ internal abstract class DataTableFromQueryEditorBase : View
         _designContext = designContext;
         _tableFromQuery = tableFromQuery;
         _entityTarget = MakeStateOfRoot();
-        _entityTarget.AddListener(OnTargetChanged);
+        _entityTarget.AddListener(this, static (w, s) => ((DataTableFromQueryEditorBase)w).OnTargetChanged(s));
 
         Child = BuildBody();
 
@@ -30,6 +31,7 @@ internal abstract class DataTableFromQueryEditorBase : View
     private readonly DataGridController<DataTableFromQueryBase.FilterItem> _filtersController = new();
     private readonly DataGridController<DynamicQuery.OrderByItem> _ordersController = new();
     private readonly DataTableFromQueryBase _tableFromQuery;
+    private readonly State<InputBorder?> _noInputBorder = new DefaultStyle<InputBorder?>(null);
 
     private RxProxy<ModelNode?> MakeStateOfRoot() => new(
         () =>
@@ -104,10 +106,7 @@ internal abstract class DataTableFromQueryEditorBase : View
 
     private static Widget BuildTab(string title, State<bool> isSelected)
     {
-        var textColor = RxComputed<Color>.Make(isSelected,
-            selected => selected ? Theme.FocusedColor : Colors.Black
-        );
-
+        var textColor = isSelected.ToComputed(s => s ? Theme.FocusedColor.Value : Colors.Black);
         return new Text(title) { TextColor = textColor };
     }
 
@@ -133,7 +132,7 @@ internal abstract class DataTableFromQueryEditorBase : View
             .AddTextColumn("Item", t => t.Item.ToString())
             .AddButtonColumn("Action", (_, index) => new Button(icon: MaterialIcons.Clear)
             {
-                Style = ButtonStyle.Transparent,
+                Fill = ButtonFill.Transparent,
                 Shape = ButtonShape.Pills,
                 FontSize = 20,
                 OnTap = _ => _selectsController.RemoveAt(index)
@@ -152,15 +151,15 @@ internal abstract class DataTableFromQueryEditorBase : View
             .AddTextColumn("Item", t => t.Field.ToString())
             .AddHostColumn("Comparer", (s, _) => new Select<string>(MakeComparerState(s))
             {
-                Options = options, Border = null
+                Options = options, Border = _noInputBorder
             }, 88)
             .AddHostColumn("State", (s, _) => new Select<string>(MakeTargetState(s))
             {
-                Options = GetStates(s), Border = null
+                Options = GetStates(s), Border = _noInputBorder
             })
             .AddButtonColumn("Action", (_, index) => new Button(icon: MaterialIcons.Clear)
             {
-                Style = ButtonStyle.Transparent,
+                Fill = ButtonFill.Transparent,
                 Shape = ButtonShape.Pills,
                 FontSize = 20,
                 OnTap = _ => _filtersController.RemoveAt(index)
@@ -179,7 +178,7 @@ internal abstract class DataTableFromQueryEditorBase : View
             .AddHostColumn("Descending", (s, _) => new Checkbox(MakeOrderByState(s)))
             .AddButtonColumn("Action", (_, index) => new Button(icon: MaterialIcons.Clear)
             {
-                Style = ButtonStyle.Transparent,
+                Fill = ButtonFill.Transparent,
                 Shape = ButtonShape.Pills,
                 FontSize = 20,
                 OnTap = _ => _ordersController.RemoveAt(index)
@@ -189,7 +188,9 @@ internal abstract class DataTableFromQueryEditorBase : View
     /// <summary>
     /// 选择的RootEntity改变后的操作
     /// </summary>
-    protected virtual void OnTargetChanged(State entityTarget) { }
+    protected virtual void OnTargetChanged(State entityTarget)
+    {
+    }
 
     private static bool OnAllowDropTo(DragEvent dragEvent)
     {
@@ -267,11 +268,11 @@ internal abstract class DataTableFromQueryEditorBase : View
             var member = (EntityFieldMember)model.GetMember(field.Name)!;
             var dynamicStateType = member.FieldType switch
             {
-                EntityFieldType.String => DynamicStateType.String,
-                EntityFieldType.DateTime => DynamicStateType.DateTime,
-                EntityFieldType.Int => DynamicStateType.Int,
-                EntityFieldType.Float => DynamicStateType.Float,
-                EntityFieldType.Double => DynamicStateType.Double,
+                EntityFieldType.String => LiveStateType.String,
+                EntityFieldType.DateTime => LiveStateType.DateTime,
+                EntityFieldType.Int => LiveStateType.Int,
+                EntityFieldType.Float => LiveStateType.Float,
+                EntityFieldType.Double => LiveStateType.Double,
                 _ => throw new NotImplementedException()
             };
             return FindStates(dynamicStateType, member.AllowNull);
@@ -280,5 +281,5 @@ internal abstract class DataTableFromQueryEditorBase : View
         return [];
     }
 
-    protected abstract string[] FindStates(DynamicStateType type, bool allowNull);
+    protected abstract string[] FindStates(LiveStateType type, bool allowNull);
 }

@@ -1,6 +1,7 @@
 using AppBoxCore;
 using PixUI;
 using PixUI.Dynamic;
+using PixUI.Live;
 
 namespace AppBoxClient.Dynamic;
 
@@ -14,7 +15,7 @@ public sealed class DynamicTableView : SingleChildWidget, IDataSourceBinder
     private string? _dataSource;
     private TableColumnSettings[]? _columns;
     private TableFooterCell[]? _footer;
-    private IDynamicContext? _dynamicContext;
+    private ILiveContext? _dynamicContext;
 
     internal DataGridController<DataRow> Controller { get; } = new();
 
@@ -105,7 +106,7 @@ public sealed class DynamicTableView : SingleChildWidget, IDataSourceBinder
     {
         base.OnMounted();
         //监听目标数据集变更
-        _dynamicContext = FindParent(w => w is IDynamicContext) as IDynamicContext;
+        _dynamicContext = FindParent(w => w is ILiveContext) as ILiveContext;
         _dynamicContext?.BindToDataSource(this, _dataSource);
         Controller.SelectionChanged += OnDataGridSelectionChanged;
         //填充数据集

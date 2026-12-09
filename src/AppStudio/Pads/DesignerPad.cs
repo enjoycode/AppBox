@@ -29,10 +29,7 @@ internal sealed class DesignerPad : View
 
     private static Widget BuildTab(DesignNode node, State<bool> isSelected)
     {
-        var textColor = RxComputed<Color>.Make(isSelected,
-            selected => selected ? Theme.FocusedColor : Colors.Black
-        );
-
+        var textColor = isSelected.ToComputed(s => s ? Theme.FocusedColor.Value : Colors.Black);
         return new Text(node.Label) { TextColor = textColor };
     }
 

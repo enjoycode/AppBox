@@ -1,8 +1,8 @@
 using AppBoxClient.Dynamic;
 using AppBoxCore;
 using PixUI;
-using PixUI.Dynamic;
-using PixUI.Dynamic.Design;
+using PixUI.Live;
+using PixUI.Live.Design;
 
 namespace AppBoxDesign.PropertyEditors;
 
@@ -15,34 +15,17 @@ internal sealed class AxesEditor : SingleChildWidget
         _dataGridController = dataGridController;
         _element = element;
 
-        var name = new RxProxy<string>(() => state.Value?.Name ?? string.Empty, v =>
-        {
-            state.Value?.Name = v;
-        });
-        var labels = new RxProxy<string?>(() => state.Value?.Labels, v =>
-        {
-            state.Value?.Labels = v;
-        });
-        var labelsColor = new RxProxy<Color?>(() => state.Value?.LabelsColor, v =>
-        {
-            state.Value?.LabelsColor = v;
-        });
-        var textSize = new RxProxy<double?>(() => state.Value?.TextSize, v =>
-        {
-            state.Value?.TextSize = v ?? 16;
-        });
-        var minStep = new RxProxy<double?>(() => state.Value?.MinStep, v =>
-        {
-            state.Value?.MinStep = v ?? 0;
-        });
-        var forceMinStep = new RxProxy<bool>(() => state.Value?.ForceStepToMin ?? false, v =>
-        {
-            state.Value?.ForceStepToMin = v;
-        });
+        var name = new RxProxy<string>(() => state.Value?.Name ?? string.Empty, v => { state.Value?.Name = v; });
+        var labels = new RxProxy<string?>(() => state.Value?.Labels, v => { state.Value?.Labels = v; });
+        var labelsColor = new RxProxy<Color?>(() => state.Value?.LabelsColor, v => { state.Value?.LabelsColor = v; });
+        var textSize = new RxProxy<double?>(() => state.Value?.TextSize, v => { state.Value?.TextSize = v ?? 16; });
+        var minStep = new RxProxy<double?>(() => state.Value?.MinStep, v => { state.Value?.MinStep = v ?? 0; });
+        var forceMinStep = new RxProxy<bool>(() => state.Value?.ForceStepToMin ?? false,
+            v => { state.Value?.ForceStepToMin = v; });
 
-        name.AddListener(_ => RefreshCurrentRow());
-        labels.AddListener(_ => RefreshCurrentRow());
-        state.AddListener(_ =>
+        name.AddListener(this, static (w, _) => ((AxesEditor)w).RefreshCurrentRow());
+        labels.AddListener(this, static (w, _) => ((AxesEditor)w).RefreshCurrentRow());
+        state.AddListener(this, (_, _) =>
         {
             name.NotifyValueChanged();
             labels.NotifyValueChanged();
@@ -85,7 +68,7 @@ internal sealed class AxesEditor : SingleChildWidget
         }
 
         var dsState = _element.Controller.FindState(dsName);
-        if (dsState?.Value is not IDynamicDataTable dsSettings) return;
+        if (dsState?.Value is not ILiveDataTable dsSettings) return;
         if (await dsSettings.GetRuntimeValue(_element.Controller.DesignCanvas) is not DataTable ds) return;
 
         var strings = ds.Columns.Where(f => f.IsString).Select(f => f.Name).ToArray();

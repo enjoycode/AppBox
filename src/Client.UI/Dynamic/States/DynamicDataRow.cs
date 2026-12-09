@@ -1,18 +1,19 @@
 using AppBoxCore;
+using PixUI.Live;
 
 namespace PixUI.Dynamic;
 
-public sealed class DynamicDataRow : IDynamicDataRow, IBinSerializable
+public sealed class DynamicDataRow : ILiveDataRow, IBinSerializable
 {
     internal const string FromService = "Service";
     internal const string FromQuery = "Query";
 
     internal IDataRowSource Source { get; set; } = null!;
 
-    public IEnumerable<DynamicState> GetChildStates(IDynamicContext context, DynamicState parent) =>
+    public IEnumerable<LiveState> GetChildStates(ILiveContext context, LiveState parent) =>
         Source.GetChildStates(parent);
 
-    public void CopyFrom(IDynamicContext otherCtx, DynamicState otherState)
+    public void CopyFrom(ILiveContext otherCtx, LiveState otherState)
     {
         throw new NotImplementedException();
     }
@@ -52,9 +53,9 @@ internal interface IDataRowSource : IBinSerializable
     /// <summary>
     /// 获取数据行的数据
     /// </summary>
-    Task Fetch(IDynamicContext dynamicContext);
+    Task Fetch(ILiveContext dynamicContext);
 
-    IEnumerable<DynamicState> GetChildStates(DynamicState parent);
+    IEnumerable<LiveState> GetChildStates(LiveState parent);
 
     /// <summary>
     /// 转换为数据表，用于传输至后端保存数据

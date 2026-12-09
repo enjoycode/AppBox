@@ -1,5 +1,6 @@
 using AppBoxCore;
 using PixUI.Dynamic;
+using PixUI.Live;
 
 namespace AppBoxClient.Dynamic.Events;
 
@@ -10,5 +11,5 @@ public interface IViewParameterSource : IBinSerializable
 {
     string TypeName { get; }
 
-    ValueTask Run(IDynamicContext current, IDynamicContext target, string targetName);
+    ValueTask Run(ILiveContext current, ILiveContext target, string targetName);
 }

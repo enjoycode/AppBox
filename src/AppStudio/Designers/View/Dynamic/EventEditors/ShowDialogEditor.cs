@@ -1,13 +1,13 @@
 using AppBoxClient.Dynamic.Events;
 using PixUI;
-using PixUI.Dynamic;
-using PixUI.Dynamic.Design;
+using PixUI.Live;
+using PixUI.Live.Design;
 
 namespace AppBoxDesign.EventEditors;
 
 internal sealed class ShowDialogEditor : SingleChildWidget
 {
-    public ShowDialogEditor(DesignContext designContext, DesignElement element, DynamicEventMeta eventMeta, IEventAction eventAction)
+    public ShowDialogEditor(DesignContext designContext, DesignElement element, LiveEventMeta eventMeta, IEventAction eventAction)
     {
         _designContext = designContext;
         _showDialogAction = (ShowDialog)eventAction;
@@ -64,7 +64,7 @@ internal sealed class ShowDialogEditor : SingleChildWidget
                 .AddTextColumn("Source", v => v.Source.TypeName)
                 .AddButtonColumn("Edit", (v, _) => new Button(icon: MaterialIcons.Edit)
                 {
-                    Style = ButtonStyle.Transparent,
+                    Fill = ButtonFill.Transparent,
                     Shape = ButtonShape.Pills,
                     OnTap = _ => OnEditViewParameter(v),
                 }, 50)

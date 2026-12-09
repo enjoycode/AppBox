@@ -1,19 +1,19 @@
 using AppBoxClient.Dynamic.Events;
 using PixUI;
-using PixUI.Dynamic;
-using PixUI.Dynamic.Design;
+using PixUI.Live;
+using PixUI.Live.Design;
 
 namespace AppBoxDesign.EventEditors;
 
 internal sealed class SaveDataEditor : SingleChildWidget
 {
-    public SaveDataEditor(DesignElement element, DynamicEventMeta eventMeta, IEventAction eventAction)
+    public SaveDataEditor(DesignElement element, LiveEventMeta eventMeta, IEventAction eventAction)
     {
         var saveDataAction = (SaveData)eventAction; //考虑清除已不存在的项
-        var dgController = new DataGridController<DynamicState>();
+        var dgController = new DataGridController<LiveState>();
         dgController.DataSource = element.Controller.FindDataTableAndDataRowStates().ToList();
 
-        Child = new DataGrid<DynamicState>(dgController)
+        Child = new DataGrid<LiveState>(dgController)
             .AddCheckboxColumn("",
                 s => saveDataAction.DataSources.Contains(s.Name),
                 (s, v) =>

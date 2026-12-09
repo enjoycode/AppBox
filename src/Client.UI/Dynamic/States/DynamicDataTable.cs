@@ -2,18 +2,19 @@ using AppBoxClient;
 using AppBoxClient.Dynamic;
 using AppBoxCore;
 using AppBoxClient.Utils;
+using PixUI.Live;
 
 namespace PixUI.Dynamic;
 
 /// <summary>
 /// 数据表的配置信息
 /// </summary>
-public sealed class DynamicDataTable : IDynamicDataTable, IBinSerializable
+public sealed class DynamicDataTable : ILiveDataTable, IBinSerializable
 {
     internal const string FromService = "Service";
     internal const string FromQuery = "Query";
 
-    private List<DynamicState>? _childStates;
+    private List<LiveState>? _childStates;
 
     /// <summary>
     /// 绑定组件当前选择的行
@@ -30,21 +31,21 @@ public sealed class DynamicDataTable : IDynamicDataTable, IBinSerializable
     /// </summary>
     public event Action<bool>? DataChanged;
 
-    public void CopyFrom(IDynamicContext otherCtx, DynamicState otherState)
+    public void CopyFrom(ILiveContext otherCtx, LiveState otherState)
     {
         throw new NotImplementedException();
     }
 
-    public IEnumerable<DynamicState> GetChildStates(IDynamicContext context, DynamicState parent)
+    public IEnumerable<LiveState> GetChildStates(ILiveContext context, LiveState parent)
     {
         if (_childStates == null)
         {
-            _childStates = new List<DynamicState>();
+            _childStates = new List<LiveState>();
 
             //不使用CurrentRow作为中介
             foreach (var column in Source.GetColumns(context, this))
             {
-                var childState = new DynamicState() { Name = $"{parent.Name}.CurrentRow.{column.Name}" };
+                var childState = new LiveState() { Name = $"{parent.Name}.CurrentRow.{column.Name}" };
                 childState.AllowNull = true; //始终允许为空
                 childState.Type = column.Type.ToDynamicStateType();
                 childState.Value = new CurrentRowProxy(this, column.Name);
@@ -86,7 +87,7 @@ public sealed class DynamicDataTable : IDynamicDataTable, IBinSerializable
 
     private Lazy<Task<DataTable?>>? _fetchTask;
 
-    public async ValueTask<object?> GetRuntimeValue(IDynamicContext dynamicContext)
+    public async ValueTask<object?> GetRuntimeValue(ILiveContext dynamicContext)
     {
         Interlocked.CompareExchange(ref _fetchTask,
             new Lazy<Task<DataTable?>>(() => Source.GetFetchTask(dynamicContext)), null);
@@ -143,12 +144,12 @@ internal interface IDataTableSource : IBinSerializable
     /// <summary>
     /// 获取所有列信息，主要用于生成子级状态
     /// </summary>
-    IEnumerable<DataColumn> GetColumns(IDynamicContext context, DynamicDataTable dataTable);
+    IEnumerable<DataColumn> GetColumns(ILiveContext context, DynamicDataTable dataTable);
 
     /// <summary>
     /// 获取填充数据的任务，eg:执行查询或调用服务
     /// </summary>
-    Task<DataTable?> GetFetchTask(IDynamicContext dynamicContext);
+    Task<DataTable?> GetFetchTask(ILiveContext dynamicContext);
 }
 
 /// <summary>
@@ -158,10 +159,10 @@ internal sealed class DataTableFromQuery : DataTableFromQueryBase, IDataTableSou
 {
     public string SourceType => DynamicDataTable.FromQuery;
 
-    public IEnumerable<DataColumn> GetColumns(IDynamicContext context, DynamicDataTable dataTable) =>
+    public IEnumerable<DataColumn> GetColumns(ILiveContext context, DynamicDataTable dataTable) =>
         Selects.Select(item => new DataColumn(item.Alias, item.Type));
 
-    public Task<DataTable?> GetFetchTask(IDynamicContext dynamicContext)
+    public Task<DataTable?> GetFetchTask(ILiveContext dynamicContext)
     {
         if (Expression.IsNull(Root))
             throw new Exception("Query target not set");
@@ -196,14 +197,14 @@ internal sealed class DataTableFromService : DataTableFromServiceBase, IDataTabl
 {
     public string SourceType => DynamicDataTable.FromService;
 
-    public IEnumerable<DataColumn> GetColumns(IDynamicContext context, DynamicDataTable dataTable)
+    public IEnumerable<DataColumn> GetColumns(ILiveContext context, DynamicDataTable dataTable)
     {
         //暂用以下方式实现，考虑设计时调用一次服务获取DataTable然后保存所有列信息
         var fetchTask = dataTable.GetRuntimeValue(context);
         return fetchTask is { IsCompletedSuccessfully: true, Result: DataTable table } ? table.Columns : [];
     }
 
-    public Task<DataTable?> GetFetchTask(IDynamicContext dynamicContext) => Arguments.Length switch
+    public Task<DataTable?> GetFetchTask(ILiveContext dynamicContext) => Arguments.Length switch
     {
         0 => Channel.Invoke<DataTable?>(Service),
         1 => Channel.Invoke<DataTable?>(Service,

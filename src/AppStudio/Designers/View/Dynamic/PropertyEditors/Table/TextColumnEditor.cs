@@ -1,8 +1,8 @@
 using AppBoxClient.Dynamic;
 using AppBoxCore;
 using PixUI;
-using PixUI.Dynamic;
-using PixUI.Dynamic.Design;
+using PixUI.Live;
+using PixUI.Live.Design;
 
 namespace AppBoxDesign.PropertyEditors;
 
@@ -42,7 +42,7 @@ internal sealed class TextColumnEditor : TableColumnEditor<TextColumnSettings>
         }
 
         var dsState = Element.Controller.FindState(dsName);
-        if (dsState?.Value is not IDynamicDataTable dsSettings) return;
+        if (dsState?.Value is not ILiveDataTable dsSettings) return;
         if (await dsSettings.GetRuntimeValue(Element.Controller.DesignCanvas) is not DataTable ds) return;
 
         _allFields = ds.Columns;

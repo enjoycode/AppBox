@@ -22,6 +22,7 @@ internal sealed class DefaultValuesDialog : Dialog
     }
 
     private readonly CreateRowParameter _createRowParameter;
+    private readonly State<InputBorder?> _noInputBorder = new DefaultStyle<InputBorder?>(null);
     private readonly DataGridController<DefaultValueWrapper> _dgController = new();
 
     protected override Widget BuildBody() => new Container()
@@ -31,12 +32,12 @@ internal sealed class DefaultValuesDialog : Dialog
             .AddHostColumn("TargetField", (pk, _) =>
             {
                 var s = new RxProxy<string>(() => pk.TargetStateName, v => pk.TargetStateName = v);
-                return new TextInput(s) { Border = null };
+                return new TextInput(s) { Border = _noInputBorder };
             })
             .AddHostColumn("DefaultValue", (pk, _) =>
             {
                 var s = new RxProxy<string>(() => pk.ValueExpression, v => pk.ValueExpression = v);
-                return new TextInput(s) { Border = null };
+                return new TextInput(s) { Border = _noInputBorder };
             })
     };
 
@@ -78,9 +79,7 @@ internal sealed class DefaultValuesDialog : Dialog
         public DefaultValueWrapper(CreateRowParameter.FieldDefaultValue defaultValue)
         {
             Target = defaultValue;
-            ValueExpression = AppBoxCore.Expression.IsNull(defaultValue.DefaultValue)
-                ? string.Empty
-                : defaultValue.DefaultValue!.ToString();
+            ValueExpression = defaultValue.DefaultValue?.ToString() ?? string.Empty;
         }
 
         public readonly CreateRowParameter.FieldDefaultValue Target;

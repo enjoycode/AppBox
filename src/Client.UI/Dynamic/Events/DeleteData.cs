@@ -1,6 +1,7 @@
 using AppBoxCore;
 using PixUI;
 using PixUI.Dynamic;
+using PixUI.Live;
 
 namespace AppBoxClient.Dynamic.Events;
 
@@ -37,7 +38,7 @@ public sealed class DeleteData : IEventAction, IBinSerializable
 
     #endregion
 
-    public async void Run(IDynamicContext dynamicContext, object? eventArg = null)
+    public async void Run(ILiveContext dynamicContext, object? eventArg = null)
     {
         var state = dynamicContext.FindState(DataSource);
         if (state == null)
@@ -60,7 +61,7 @@ public sealed class DeleteData : IEventAction, IBinSerializable
             RunInternal(dynamicContext, state);
     }
 
-    private static async void RunInternal(IDynamicContext dynamicContext, DynamicState state)
+    private static async void RunInternal(ILiveContext dynamicContext, LiveState state)
     {
         try
         {

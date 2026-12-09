@@ -1,6 +1,7 @@
 using AppBoxCore;
 using PixUI;
 using PixUI.Dynamic;
+using PixUI.Live;
 
 namespace AppBoxClient.Dynamic.Events;
 
@@ -29,7 +30,7 @@ public sealed class CreateRowParameter : IViewParameterSource
 
     #endregion
 
-    public ValueTask Run(IDynamicContext current, IDynamicContext target, string targetName)
+    public ValueTask Run(ILiveContext current, ILiveContext target, string targetName)
     {
         //复制默认值给目标字段
         foreach (var item in DefaultValues)
@@ -57,7 +58,7 @@ public sealed class CreateRowParameter : IViewParameterSource
 
             if (expressionValue == null)
                 continue;
-            var src = new DynamicState() { Type = DynamicState.GetStateTypeByValueType(expressionValue.GetType()) };
+            var src = new LiveState() { Type = LiveState.GetStateTypeByValueType(expressionValue.GetType()) };
             src.Value = new DynamicPrimitive() { Source = DynamicPrimitiveSource.Primitive, Value = expressionValue };
 
             dst.Value!.CopyFrom(current, src);

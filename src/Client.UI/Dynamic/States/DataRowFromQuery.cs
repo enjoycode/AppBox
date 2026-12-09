@@ -1,6 +1,7 @@
 using AppBoxClient;
 using AppBoxClient.Utils;
 using AppBoxCore;
+using PixUI.Live;
 
 namespace PixUI.Dynamic;
 
@@ -10,7 +11,7 @@ namespace PixUI.Dynamic;
 internal sealed class DataRowFromQuery : IDataRowSource
 {
     private readonly DataRow _row = new();
-    private List<DynamicState>? _childStates;
+    private List<LiveState>? _childStates;
 
     public string SourceType => DynamicDataRow.FromQuery;
 
@@ -26,7 +27,7 @@ internal sealed class DataRowFromQuery : IDataRowSource
     /// </summary>
     internal PrimaryKey[] PrimaryKeys { get; set; } = [];
 
-    public async Task Fetch(IDynamicContext dynamicContext)
+    public async Task Fetch(ILiveContext dynamicContext)
     {
         if (Expression.IsNull(Root))
             throw new Exception("Query target not set");
@@ -81,11 +82,11 @@ internal sealed class DataRowFromQuery : IDataRowSource
 
     #region ====Child States====
 
-    public IEnumerable<DynamicState> GetChildStates(DynamicState parent)
+    public IEnumerable<LiveState> GetChildStates(LiveState parent)
     {
         if (_childStates == null)
         {
-            _childStates = new List<DynamicState>();
+            _childStates = new List<LiveState>();
             foreach (var selectItem in Selects)
             {
                 var state = MakeChildDynamicState(parent.Name, selectItem.Alias, selectItem.Type);
@@ -104,9 +105,9 @@ internal sealed class DataRowFromQuery : IDataRowSource
         return _childStates;
     }
 
-    private DynamicState MakeChildDynamicState(string parentName, string childName, DataType flag)
+    private LiveState MakeChildDynamicState(string parentName, string childName, DataType flag)
     {
-        var state = new DynamicState() { Name = $"{parentName}.{childName}" };
+        var state = new LiveState() { Name = $"{parentName}.{childName}" };
         state.Type = flag.ToDynamicStateType();
         //state.AllowNull = true; //TODO: fix state.AllowNull
         state.Value = new DataCellProxy(_row, childName);
@@ -115,7 +116,7 @@ internal sealed class DataRowFromQuery : IDataRowSource
 
     internal void ClearChildStates() => _childStates = null;
 
-    internal void AddChildState(DynamicState parent, string childName, DataType flag)
+    internal void AddChildState(LiveState parent, string childName, DataType flag)
     {
         if (_childStates == null) return;
 
@@ -123,7 +124,7 @@ internal sealed class DataRowFromQuery : IDataRowSource
         _childStates.Add(state);
     }
 
-    internal void RemoveChildState(DynamicState parent, string childName)
+    internal void RemoveChildState(LiveState parent, string childName)
     {
         if (_childStates == null) return;
         _childStates.RemoveAll(item => item.Name == $"{parent.Name}.{childName}");

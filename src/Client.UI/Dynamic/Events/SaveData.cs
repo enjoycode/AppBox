@@ -1,6 +1,7 @@
 using AppBoxCore;
 using PixUI;
 using PixUI.Dynamic;
+using PixUI.Live;
 
 namespace AppBoxClient.Dynamic.Events;
 
@@ -29,7 +30,7 @@ public sealed class SaveData : IEventAction, IBinSerializable
         }
     }
 
-    public async void Run(IDynamicContext dynamicContext, object? eventArg = null)
+    public async void Run(ILiveContext dynamicContext, object? eventArg = null)
     {
         if (DataSources.Count == 0) return;
 
@@ -40,12 +41,12 @@ public sealed class SaveData : IEventAction, IBinSerializable
             if (state == null)
                 throw new Exception($"Can't find state: {DataSources[i]}");
 
-            if (state.Type == DynamicStateType.DataRow)
+            if (state.Type == LiveStateType.DataRow)
             {
                 var dataRow = (DynamicDataRow)state.Value!;
                 tables[i] = dataRow.Source.ToDataTable();
             }
-            else if (state.Type == DynamicStateType.DataTable)
+            else if (state.Type == LiveStateType.DataTable)
             {
                 //var dataTable = (DynamicDataTable)state.Value!;
                 throw new NotImplementedException();

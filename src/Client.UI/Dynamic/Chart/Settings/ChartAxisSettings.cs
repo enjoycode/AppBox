@@ -1,6 +1,7 @@
 using AppBoxDesign;
 using PixUI;
 using PixUI.Dynamic;
+using PixUI.Live;
 using SolidColorPaint = PixUI.LiveCharts.Painting.SolidColorPaint;
 
 namespace AppBoxClient.Dynamic;
@@ -21,7 +22,7 @@ public sealed class ChartAxisSettings : ChartAxisBase
         MinStep = MinStep, ForceStepToMin = ForceStepToMin, TextSize = TextSize
     };
 
-    public PixUI.LiveCharts.Axis Build(IDynamicContext dynamicContext, AppBoxCore.DataTable list)
+    public PixUI.LiveCharts.Axis Build(ILiveContext dynamicContext, AppBoxCore.DataTable list)
     {
         var res = new PixUI.LiveCharts.Axis();
         // if (!string.IsNullOrEmpty(Formatter))

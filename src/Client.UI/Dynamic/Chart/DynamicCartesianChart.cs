@@ -1,7 +1,7 @@
 using PixUI.LiveCharts;
 using LiveChartsCore;
 using PixUI;
-using PixUI.Dynamic;
+using PixUI.Live;
 using Axis = PixUI.LiveCharts.Axis;
 
 namespace AppBoxClient.Dynamic;
@@ -20,7 +20,7 @@ public sealed class DynamicCartesianChart : SingleChildWidget, IDataSourceBinder
     private ChartAxisSettings[]? _yAxes;
 
     private string? _dataSource;
-    private IDynamicContext? _dynamicContext;
+    private ILiveContext? _dynamicContext;
 
     public string? DataSource
     {
@@ -148,7 +148,7 @@ public sealed class DynamicCartesianChart : SingleChildWidget, IDataSourceBinder
             _chart.EasingFunction = null; //disable animation in design time
 
         //监听目标数据集变更
-        _dynamicContext = FindParent(w => w is IDynamicContext) as IDynamicContext;
+        _dynamicContext = FindParent(w => w is ILiveContext) as ILiveContext;
         _dynamicContext?.BindToDataSource(this, _dataSource);
 
         OnSeriesChanged();

@@ -1,8 +1,8 @@
 using AppBoxClient.Dynamic;
 using AppBoxCore;
 using PixUI;
-using PixUI.Dynamic;
-using PixUI.Dynamic.Design;
+using PixUI.Live;
+using PixUI.Live.Design;
 
 namespace AppBoxDesign.PropertyEditors;
 
@@ -58,7 +58,7 @@ internal sealed class PieSeriesDialog : Dialog
         }
 
         var dsState = _element.Controller.FindState(dsName);
-        if (dsState?.Value is not IDynamicDataTable dsSettings) return;
+        if (dsState?.Value is not ILiveDataTable dsSettings) return;
         if (await dsSettings.GetRuntimeValue(_element.Controller.DesignCanvas) is not DataTable ds) return;
 
         var numbers = ds.Columns.Where(f => f.IsNumber).Select(f => f.Name).ToArray();

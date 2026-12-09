@@ -1,6 +1,7 @@
 using AppBoxCore;
 using PixUI;
 using PixUI.Dynamic;
+using PixUI.Live;
 
 namespace AppBoxClient.Dynamic.Events;
 
@@ -50,7 +51,7 @@ public sealed class ShowDialog : IEventAction, IBinSerializable
 
     #endregion
 
-    public void Run(IDynamicContext dynamicContext, object? eventArg = null)
+    public void Run(ILiveContext dynamicContext, object? eventArg = null)
     {
         var dynamicWidget = new DynamicWidget(TargetViewId);
         //订阅dynamicWidget加载动态视图成功后开始传入视图参数值

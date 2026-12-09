@@ -95,7 +95,6 @@ internal sealed class DebugPad : View
         {
             _designStore = store;
 
-            Padding = EdgeInsets.All(5);
             Child = new TreeView<EvaluateResult>(treeController, BuildTreeNode, n => n.Children ?? [])
             {
                 LazyLoader = LazyLoadChildren
@@ -132,6 +131,8 @@ internal sealed class DebugPad : View
             var children = await debuggable.ListChildren(node.Data.Name);
             node.Data.Children = children;
         }
+
+        protected override EdgeInsets GetPadding() => EdgeInsets.All(5);
     }
 
     private class OutputView : View

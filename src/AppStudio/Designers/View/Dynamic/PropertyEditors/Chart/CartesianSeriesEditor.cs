@@ -1,11 +1,8 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using AppBoxClient.Dynamic;
 using AppBoxCore;
 using PixUI;
-using PixUI.Dynamic;
-using PixUI.Dynamic.Design;
+using PixUI.Live;
+using PixUI.Live.Design;
 
 namespace AppBoxDesign.PropertyEditors;
 
@@ -15,17 +12,18 @@ internal abstract class CartesianSeriesEditor<T> : SingleChildWidget where T : I
         DataGridController<IDynamicCartesianSeries> dataGridController,
         DesignElement element)
     {
+        _state = state;
         _dataGridController = dataGridController;
         _element = element;
 
         var name = new RxProxy<string?>(() => state.Value.Name, v => state.Value.Name = v);
         var field = new RxProxy<string?>(() => state.Value.Field, v => state.Value.Field = v ?? string.Empty);
-        field.AddListener(_ => RefreshCurrentRow());
+        field.AddListener(this, static (w, s) => ((CartesianSeriesEditor<T>)w).RefreshCurrentRow());
 
         // ReSharper disable once VirtualMemberCallInConstructor
         var extProps = GetExtProps(state).ToArray();
 
-        state.AddListener(_ =>
+        state.AddListener(this, (_,_) =>
         {
             name.NotifyValueChanged();
             field.NotifyValueChanged();
@@ -35,12 +33,12 @@ internal abstract class CartesianSeriesEditor<T> : SingleChildWidget where T : I
             }
         });
 
-        var formItems = new List<FormItem>
-        {
+        List<FormItem> formItems =
+        [
             new("Name", new TextInput(name.ToNoneNullable())),
             new("Field", new Select<string>(field).RefBy(ref _fieldRef)),
-        };
-        formItems.AddRange(extProps.Select(prop => new FormItem(prop.Item1, prop.Item3)));
+            .. extProps.Select(prop => new FormItem(prop.Item1, prop.Item3))
+        ];
 
         Child = new Form
         {
@@ -49,14 +47,12 @@ internal abstract class CartesianSeriesEditor<T> : SingleChildWidget where T : I
         };
     }
 
+    private readonly State<T> _state;
     private readonly DesignElement _element;
     private readonly DataGridController<IDynamicCartesianSeries> _dataGridController;
     private readonly Select<string> _fieldRef = null!;
 
-    protected virtual IEnumerable<ValueTuple<string, State, Widget>> GetExtProps(State<T> state)
-    {
-        yield break;
-    }
+    protected virtual IEnumerable<ValueTuple<string, State, Widget>> GetExtProps(State<T> state) { yield break; }
 
     protected override void OnMounted() => FetchDataSourceFields();
 
@@ -70,7 +66,7 @@ internal abstract class CartesianSeriesEditor<T> : SingleChildWidget where T : I
         }
 
         var dsState = _element.Controller.FindState(dsName);
-        if (dsState?.Value is not IDynamicDataTable dsSettings) return;
+        if (dsState?.Value is not ILiveDataTable dsSettings) return;
         if (await dsSettings.GetRuntimeValue(_element.Controller.DesignCanvas) is not DataTable ds) return;
 
         var numbers = ds.Columns.Where(f => f.IsNumber).Select(f => f.Name).ToArray();
@@ -81,5 +77,11 @@ internal abstract class CartesianSeriesEditor<T> : SingleChildWidget where T : I
     private void RefreshCurrentRow() //TODO:待DataGrid实现绑定单元格状态后移除
     {
         _dataGridController.RefreshCurrentRow();
+    }
+
+    protected override void DisposeInternal()
+    {
+        _state.RemoveAllListener(this);
+        base.DisposeInternal();
     }
 }

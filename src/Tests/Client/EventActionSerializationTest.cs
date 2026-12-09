@@ -1,8 +1,6 @@
 using System.Text;
 using AppBoxClient.Dynamic;
 using NUnit.Framework;
-using PixUI.Dynamic;
-using PixUI.Dynamic.Design;
 
 namespace Tests.ClientUI;
 
@@ -23,7 +21,7 @@ public class EventActionSerializationTest
     //                           }
     //                         }
     //                         """;
-    //     DynamicWidgetManager.TryInitEventActionManager(() => new EventActionManager());
+    //     LiveWidgetManager.TryInitEventActionManager(() => new EventActionManager());
     //     var controller = new DesignController();
     //     var canvas = new DesignCanvas(controller);
     //     controller.Load(Encoding.UTF8.GetBytes(json));

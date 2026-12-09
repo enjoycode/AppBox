@@ -178,11 +178,10 @@ internal sealed class ViewCodeDesigner : View, IDesignerWithProblems, IAIGenerat
         _chat = null;
     }
 
-    public override void Dispose()
+    protected override void DisposeInternal()
     {
         _codeEditorController.Document.DocumentChanged -= OnDocumentChanged;
-
-        base.Dispose();
+        base.DisposeInternal();
     }
 
     #region ====AI====

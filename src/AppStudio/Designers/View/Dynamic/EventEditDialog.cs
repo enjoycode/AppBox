@@ -1,12 +1,12 @@
 using PixUI;
-using PixUI.Dynamic;
-using PixUI.Dynamic.Design;
+using PixUI.Live;
+using PixUI.Live.Design;
 
 namespace AppBoxDesign;
 
 internal sealed class EventEditDialog : Dialog
 {
-    public EventEditDialog(DesignElement element, DynamicEventMeta eventMeta)
+    public EventEditDialog(DesignElement element, LiveEventMeta eventMeta)
     {
         Title.Value = "Event Action Edit";
         Width = 580;
@@ -18,7 +18,7 @@ internal sealed class EventEditDialog : Dialog
     }
 
     private readonly DesignElement _element;
-    private readonly DynamicEventMeta _eventMeta;
+    private readonly LiveEventMeta _eventMeta;
     private readonly TreeController<ActionNode> _treeController = new();
     private DynamicView _editorView = null!;
     private IEventAction? _currentAction;
@@ -59,7 +59,7 @@ internal sealed class EventEditDialog : Dialog
 
     private void FetchTreeDataSource()
     {
-        var groups = DynamicWidgetManager.EventActionManager
+        var groups = LiveWidgetManager.EventActionManager
             .GetAll()
             .GroupBy(a => a.GroupName)
             .ToList();
@@ -98,7 +98,7 @@ internal sealed class EventEditDialog : Dialog
             if (_element.Data.TryGetEventValue(_eventMeta.Name, out var eventValue))
                 _currentAction = eventValue.Action;
             if (_currentAction == null || _currentAction.ActionName != actionName)
-                _currentAction = DynamicWidgetManager.EventActionManager.Create(actionName);
+                _currentAction = LiveWidgetManager.EventActionManager.Create(actionName);
         }
         catch (Exception)
         {

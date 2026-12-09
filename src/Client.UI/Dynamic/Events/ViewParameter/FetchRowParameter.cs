@@ -1,5 +1,6 @@
 using AppBoxCore;
 using PixUI.Dynamic;
+using PixUI.Live;
 
 namespace AppBoxClient.Dynamic.Events;
 
@@ -46,7 +47,7 @@ public sealed class FetchRowParameter : IViewParameterSource
 
     #endregion
 
-    public async ValueTask Run(IDynamicContext current, IDynamicContext target, string targetName)
+    public async ValueTask Run(ILiveContext current, ILiveContext target, string targetName)
     {
         //1. 复制主键字段的值给目标
         foreach (var pkValue in PkValues)
@@ -62,7 +63,7 @@ public sealed class FetchRowParameter : IViewParameterSource
         var targetState = target.FindState(targetName);
         if (targetState == null)
             throw new Exception($"Target state: {targetName} does not exist");
-        if (targetState.Type != DynamicStateType.DataRow)
+        if (targetState.Type != LiveStateType.DataRow)
             throw new Exception($"Target state: {targetName} must be a DataRow");
 
         var targetDataRow = (DynamicDataRow)targetState.Value!;

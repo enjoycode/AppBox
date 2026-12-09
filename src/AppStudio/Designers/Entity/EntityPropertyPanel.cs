@@ -26,7 +26,8 @@ internal sealed class EntityPropertyPanel : View
 {
     public EntityPropertyPanel(EntityModel entityModel, State<EntityMember?> selectedMember)
     {
-        Bind(ref _selectedMember!, selectedMember, OnSelectedMemberChanged);
+        SetStateProperty(ref _selectedMember!, selectedMember,
+            static (w, s) => ((EntityPropertyPanel)w).OnSelectedMemberChanged(s));
         _rxEntityField = new RxEntityField((EntityFieldMember?)_selectedMember.Value);
         var isEntityField = _selectedMember
             .ToStateOfBool(v => v is { Type: EntityMemberType.EntityField });
@@ -66,9 +67,15 @@ internal sealed class EntityPropertyPanel : View
     private readonly State<EntityMember?> _selectedMember;
     private readonly RxEntityField _rxEntityField;
 
-    private void OnSelectedMemberChanged(State state)
+    private void OnSelectedMemberChanged(State? state)
     {
         if (_selectedMember.Value is EntityFieldMember entityField)
             _rxEntityField.Target = entityField;
+    }
+
+    protected override void DisposeInternal()
+    {
+        _selectedMember?.RemoveAllListener(this);
+        base.DisposeInternal();
     }
 }

@@ -16,7 +16,7 @@ internal sealed class NewEntityMemberDialog : Dialog
         Height = 330;
         Title.Value = "New Entity Member";
         
-        _fieldType.AddListener(OnFieldTypeChanged);
+        _fieldType.AddListener(this, static (w,s) =>((NewEntityMemberDialog)w).OnFieldTypeChanged(s));
     }
 
     private static readonly string[] MemberTypes = ["EntityField", "EntityRef", "EntitySet", "EntityRefField"];

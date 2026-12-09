@@ -2,6 +2,7 @@ using AppBoxDesign;
 using PixUI.LiveCharts;
 using LiveChartsCore;
 using PixUI.Dynamic;
+using PixUI.Live;
 using Log = PixUI.Log;
 
 namespace AppBoxClient.Dynamic;
@@ -19,7 +20,7 @@ public sealed class PieSeriesSettings : PieSeriesBase, IDynamicChartSeries
 
     public IDynamicChartSeries Clone() => new PieSeriesSettings() { Field = Field, Name = Name };
 
-    public IEnumerable<ISeries> Build(IDynamicContext dynamicContext, AppBoxCore.DataTable list)
+    public IEnumerable<ISeries> Build(ILiveContext dynamicContext, AppBoxCore.DataTable list)
     {
         try
         {

@@ -45,12 +45,12 @@ public sealed class LoginPage : View
                     new Text("AppBox") { FontSize = 50, TextColor = Colors.White },
                     new TextInput(_userName)
                     {
-                        HintText = "Account", FontSize = _inputSize,
+                        HintText = "Account", /*FontSize = _inputSize,*/
                         Prefix = new Icon(MaterialIcons.Person) { Size = _inputSize },
                     },
                     new TextInput(_password)
                     {
-                        IsObscure = true, HintText = "Password", FontSize = _inputSize,
+                        IsObscure = true, HintText = "Password", /*FontSize = _inputSize,*/
                         Prefix = new Icon(MaterialIcons.Lock) { Size = _inputSize },
                     },
                     new Button("Login") { Width = 120, OnTap = e => OnLogin() }

@@ -3,7 +3,7 @@ using AppBoxClient;
 using AppBoxClient.Dynamic;
 using AppBoxClient.Utils;
 using AppBoxCore;
-using PixUI.Dynamic;
+using PixUI.Live;
 using Expression = System.Linq.Expressions.Expression;
 using ParameterExpression = System.Linq.Expressions.ParameterExpression;
 
@@ -12,7 +12,7 @@ namespace PixUI;
 /// <summary>
 /// 解析动态视图模型生成相应的组件
 /// </summary>
-public sealed class DynamicWidget : DynamicView, IDynamicContext
+public sealed class DynamicWidget : DynamicView, ILiveContext
 {
     public DynamicWidget(long viewModelId)
     {
@@ -21,8 +21,8 @@ public sealed class DynamicWidget : DynamicView, IDynamicContext
 
     private readonly long _viewModelId;
     private bool _hasLoaded;
-    private List<DynamicState>? _states;
-    private DynamicBackground? _background;
+    private List<LiveState>? _states;
+    private LiveViewBackground? _background;
     private IImage? _cachedImage;
 
     /// <summary>
@@ -30,7 +30,7 @@ public sealed class DynamicWidget : DynamicView, IDynamicContext
     /// </summary>
     public event Action? OnLoaded;
 
-    DynamicState? IDynamicContext.FindState(string name)
+    LiveState? ILiveContext.FindState(string name)
     {
         if (_states == null || _states.Count == 0)
             return null;
@@ -122,7 +122,7 @@ public sealed class DynamicWidget : DynamicView, IDynamicContext
     private Widget ReadWidget<TReader>(ref TReader reader) where TReader : struct, IInputStream
     {
         Widget result = null!;
-        DynamicWidgetMeta meta = null!;
+        LiveWidgetMeta meta = null!;
 
         while (true)
         {
@@ -140,7 +140,7 @@ public sealed class DynamicWidget : DynamicView, IDynamicContext
                     continue;
                 }
 
-                meta = DynamicWidgetManager.GetByName(type);
+                meta = LiveWidgetManager.GetByName(type);
                 result = meta.CreateInstance();
             }
             else if (propName == DynamicTypeSerializer.EVENT_PROPERTY)
@@ -207,7 +207,7 @@ public sealed class DynamicWidget : DynamicView, IDynamicContext
         var parameterTypes = DelegateTypeUtils.GetDelegateParameterTypes(actionType);
         var runMethodInfo = typeof(IEventAction).GetMethod(nameof(IEventAction.Run))!;
 
-        var contextArg = Expression.Parameter(typeof(IDynamicContext), "context");
+        var contextArg = Expression.Parameter(typeof(ILiveContext), "context");
         var widgetArg = Expression.Parameter(typeof(Widget), "widget");
         var eventActionArg = Expression.Parameter(typeof(IEventAction), "eventAction");
         ParameterExpression[]? runParameters = null;
@@ -229,7 +229,7 @@ public sealed class DynamicWidget : DynamicView, IDynamicContext
         var memberAccess = Expression.MakeMemberAccess(castWidget, eventPropInfo);
         var assignExpression = Expression.Assign(memberAccess, runExpression);
         // eg: ((Button)widget).OnTap = _ => eventAction.Run(context, null)
-        var lambda = Expression.Lambda<Action<IDynamicContext, Widget, IEventAction>>(
+        var lambda = Expression.Lambda<Action<ILiveContext, Widget, IEventAction>>(
                 assignExpression, contextArg, widgetArg, eventActionArg)
             .Compile(); //TODO: maybe cache (WidgetType, eventName) => compiled lambda
         lambda(this, widget, eventAction);

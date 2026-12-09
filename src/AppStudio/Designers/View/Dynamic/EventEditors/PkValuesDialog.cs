@@ -17,6 +17,7 @@ internal sealed class PkValuesDialog : Dialog
         _dgController.DataSource = fetchRowParameter.PkValues;
     }
 
+    private readonly State<InputBorder?> _noInputBorder = new DefaultStyle<InputBorder?>(null);
     private readonly DataGridController<FetchRowParameter.PrimaryKeyValue> _dgController = new();
 
     protected override Widget BuildBody() => new Container()
@@ -26,12 +27,12 @@ internal sealed class PkValuesDialog : Dialog
             .AddHostColumn("TargetField", (pk, _) =>
             {
                 var s = new RxProxy<string>(() => pk.TargetFieldName, v => pk.TargetFieldName = v);
-                return new TextInput(s) { Border = null };
+                return new TextInput(s) { Border = _noInputBorder };
             })
             .AddHostColumn("FromState", (pk, _) =>
             {
                 var s = new RxProxy<string>(() => pk.FromStateName, v => pk.FromStateName = v);
-                return new TextInput(s) { Border = null };
+                return new TextInput(s) { Border = _noInputBorder };
             })
     };
 

@@ -1,5 +1,6 @@
 using AppBoxCore;
 using PixUI.Dynamic;
+using PixUI.Live;
 
 namespace AppBoxClient.Dynamic.Events;
 
@@ -19,7 +20,7 @@ public sealed class CopyRowParameter : IViewParameterSource
         throw new NotImplementedException();
     }
 
-    public ValueTask Run(IDynamicContext current, IDynamicContext target, string targetName)
+    public ValueTask Run(ILiveContext current, ILiveContext target, string targetName)
     {
         throw new NotImplementedException();
     }

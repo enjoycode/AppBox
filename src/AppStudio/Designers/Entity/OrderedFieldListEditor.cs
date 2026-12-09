@@ -16,24 +16,25 @@ internal sealed class OrderedFieldListEditor : SingleChildWidget
         if (list.Count > 0) //默认选择第一项
             _listController.SelectAt(0);
 
-        //Height = 100;
-
         Child = new Column()
         {
             Spacing = 5,
             Alignment = HorizontalAlignment.Left,
             Children =
             [
-                new ButtonGroup()
+                new Container()
                 {
                     Height = CmdBarHeight,
-                    Children =
-                    [
-                        new Button(icon: MaterialIcons.Add)
-                            { Width = _buttonWidth, OnTap = _ => OnAdd() },
-                        // new Button(icon: MaterialIcons.Edit) { Width = _buttonWidth, OnTap = _ => OnEdit() },
-                        new Button(icon: MaterialIcons.Remove) { Width = _buttonWidth, OnTap = _ => OnRemove() }
-                    ]
+                    Child = new ButtonGroup()
+                    {
+                        Children =
+                        [
+                            new Button(icon: MaterialIcons.Add)
+                                { Width = _buttonWidth, OnTap = _ => OnAdd() },
+                            // new Button(icon: MaterialIcons.Edit) { Width = _buttonWidth, OnTap = _ => OnEdit() },
+                            new Button(icon: MaterialIcons.Remove) { Width = _buttonWidth, OnTap = _ => OnRemove() }
+                        ]
+                    },
                 },
 
                 new DataGrid<OrderedField>(_listController)
@@ -45,7 +46,7 @@ internal sealed class OrderedFieldListEditor : SingleChildWidget
 
     private const float CmdBarHeight = 20;
     private readonly SqlStoreOptions _sqlStoreOptions;
-    private readonly State<float> _buttonWidth = 20;
+    private readonly State<float?> _buttonWidth = 20;
     private readonly DataGridController<OrderedField> _listController;
 
     private string GetFieldName(OrderedField field)

@@ -4,8 +4,8 @@ using AppBoxCore;
 using AppBoxDesign.EventEditors;
 using AppBoxDesign.PropertyEditors;
 using PixUI;
-using PixUI.Dynamic;
-using PixUI.Dynamic.Design;
+using PixUI.Live;
+using PixUI.Live.Design;
 
 namespace AppBoxDesign;
 
@@ -13,14 +13,14 @@ internal sealed class ViewDynamicDesigner : View, IModelDesigner
 {
     private static void InitEditors(DesignContext designContext)
     {
-        if (DesignSettings.CreateDynamicStateValue != null!) return;
+        if (DesignSettings.CreateLiveStateValue != null!) return;
 
         // 初始化一些动态视图设计时的委托
-        DesignSettings.CreateDynamicStateValue = DynamicInitiator.CreateStateValue;
+        DesignSettings.CreateLiveStateValue = DynamicInitiator.CreateStateValue;
         DesignSettings.GetStateEditor = (controller, state) => state.Type switch
         {
-            DynamicStateType.DataTable => new DataTableEditDialog(designContext, controller, state),
-            DynamicStateType.DataRow => new DataRowEditDialog(designContext, controller, state),
+            LiveStateType.DataTable => new DataTableEditDialog(designContext, controller, state),
+            LiveStateType.DataRow => new DataRowEditDialog(designContext, controller, state),
             _ => new ValueStateEditDialog(state)
         };
         DesignSettings.GetEventEditor = static (element, meta) => new EventEditDialog(element, meta);

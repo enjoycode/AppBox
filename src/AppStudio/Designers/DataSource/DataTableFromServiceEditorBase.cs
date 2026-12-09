@@ -1,6 +1,6 @@
 using AppBoxCore;
 using PixUI;
-using PixUI.Dynamic;
+using PixUI.Live;
 
 namespace AppBoxDesign;
 
@@ -43,7 +43,7 @@ internal abstract class DataTableFromServiceEditorBase : View
                     {
                         Width = 22,
                         FontSize = 20,
-                        Style = ButtonStyle.Transparent,
+                        Fill = ButtonFill.Transparent,
                         Shape = ButtonShape.Pills,
                         OnTap = _ => FetchMethodInfo(true)
                     },
@@ -51,7 +51,7 @@ internal abstract class DataTableFromServiceEditorBase : View
                     {
                         Width = 22,
                         FontSize = 20,
-                        Style = ButtonStyle.Transparent,
+                        Fill = ButtonFill.Transparent,
                         Shape = ButtonShape.Pills,
                     }
                 }
@@ -84,7 +84,7 @@ internal abstract class DataTableFromServiceEditorBase : View
         try
         {
             var noneNullableValueType = para.ConvertToRuntimeType(out var allowNull);
-            var stateType = DynamicState.GetStateTypeByValueType(noneNullableValueType);
+            var stateType = LiveState.GetStateTypeByValueType(noneNullableValueType);
             options = FindStates(stateType, allowNull);
         }
         catch (Exception e)
@@ -119,5 +119,5 @@ internal abstract class DataTableFromServiceEditorBase : View
         _dgController.DataSource = methodInfo.Args;
     }
 
-    protected abstract string[] FindStates(DynamicStateType type, bool allowNull);
+    protected abstract string[] FindStates(LiveStateType type, bool allowNull);
 }

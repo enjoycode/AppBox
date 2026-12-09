@@ -1,7 +1,7 @@
 using AppBox.Reporting;
 using AppBoxDesign.Diagram;
 using PixUI;
-using PixUI.Dynamic;
+using PixUI.Live;
 using DataTableFromQuery = AppBox.ReportDataSource.DataTableFromQuery;
 using DataTableFromService = AppBox.ReportDataSource.DataTableFromService;
 
@@ -129,7 +129,7 @@ internal sealed class ReportDataSourcesEditor : ListEditorBase<IDataSource>
             public DataTableFromQueryEditor(DesignContext designContext, DataTableFromQuery tableFromQuery) : base(
                 designContext, tableFromQuery.Wrap) { }
 
-            protected override string[] FindStates(DynamicStateType type, bool allowNull)
+            protected override string[] FindStates(LiveStateType type, bool allowNull)
             {
                 throw new NotImplementedException();
             }
@@ -140,7 +140,7 @@ internal sealed class ReportDataSourcesEditor : ListEditorBase<IDataSource>
             public DataTableFromServiceEditor(DesignContext designContext, DataTableFromService tableFromService) : base(
                 designContext, tableFromService.Wrap) { }
 
-            protected override string[] FindStates(DynamicStateType type, bool allowNull)
+            protected override string[] FindStates(LiveStateType type, bool allowNull)
             {
                 throw new NotImplementedException();
             }

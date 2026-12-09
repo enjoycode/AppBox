@@ -1,7 +1,6 @@
-using System.Collections.Generic;
 using AppBoxClient.Dynamic;
 using PixUI;
-using PixUI.Dynamic.Design;
+using PixUI.Live.Design;
 
 namespace AppBoxDesign.PropertyEditors;
 
@@ -64,7 +63,8 @@ internal sealed class AxesDialog : Dialog
         {
             new Card
             {
-                Child = new DataGrid<ChartAxisSettings>(_dataGridController) { Width = 250 }
+                Width = 250 + 8,
+                Child = new DataGrid<ChartAxisSettings>(_dataGridController)
                     .AddTextColumn("Name", c => c.Name ?? string.Empty)
                     .AddTextColumn("Labels", c => c.Labels ?? string.Empty)
             },

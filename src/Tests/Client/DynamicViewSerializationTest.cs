@@ -5,6 +5,7 @@ using AppBoxDesign;
 using AppBoxStore.Entities;
 using NUnit.Framework;
 using PixUI.Dynamic;
+using PixUI.Live;
 
 namespace Tests.ClientUI;
 
@@ -23,8 +24,8 @@ public class DynamicViewSerializationTest
         query.AddOrderBy(root.F("Name"), true);
         query.AddFilter(root.F("Male"), BinaryOperatorType.Equal, "male");
 
-        var state1 = new DynamicState()
-            { Name = "员工", Type = DynamicStateType.DataTable, Value = new DynamicDataTable() { Source = query } };
+        var state1 = new LiveState()
+            { Name = "员工", Type = LiveStateType.DataTable, Value = new DynamicDataTable() { Source = query } };
 
         using var ms = new MemoryStream();
         var writer = new SystemWriteStream(ms);

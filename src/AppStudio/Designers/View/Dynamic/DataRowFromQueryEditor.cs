@@ -1,13 +1,14 @@
 using AppBoxCore;
 using PixUI;
 using PixUI.Dynamic;
-using PixUI.Dynamic.Design;
+using PixUI.Live;
+using PixUI.Live.Design;
 
 namespace AppBoxDesign;
 
 internal sealed class DataRowFromQueryEditor : View
 {
-    public DataRowFromQueryEditor(DesignContext designContext, DesignController designController, DynamicState state)
+    public DataRowFromQueryEditor(DesignContext designContext, DesignController designController, LiveState state)
     {
         _designContext = designContext;
         _designController = designController;
@@ -24,7 +25,7 @@ internal sealed class DataRowFromQueryEditor : View
 
     private readonly DesignContext _designContext;
     private readonly DesignController _designController;
-    private readonly DynamicState _state;
+    private readonly LiveState _state;
     private readonly DynamicDataRow _dataRow;
     private readonly TreeController<EntityMember> _treeController = new();
     private readonly DataGridController<DynamicQuery.SelectItem> _selectsController = new();
@@ -127,7 +128,7 @@ internal sealed class DataRowFromQueryEditor : View
             .AddTextColumn("Item", t => t.Item.ToString())
             .AddButtonColumn("Action", (item, index) => new Button(icon: MaterialIcons.Clear)
             {
-                Style = ButtonStyle.Transparent,
+                Fill = ButtonFill.Transparent,
                 Shape = ButtonShape.Pills,
                 FontSize = 20,
                 OnTap = _ =>

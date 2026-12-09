@@ -1,6 +1,6 @@
 using AppBoxClient.Dynamic;
 using PixUI;
-using PixUI.Dynamic.Design;
+using PixUI.Live.Design;
 
 namespace AppBoxDesign.PropertyEditors;
 
@@ -68,7 +68,8 @@ internal sealed class CartesianSeriesDialog : Dialog
         {
             new Card
             {
-                Child = new DataGrid<IDynamicCartesianSeries>(_dataGridController) { Width = 250 }
+                Width = 250 + 8,
+                Child = new DataGrid<IDynamicCartesianSeries>(_dataGridController)
                     .AddTextColumn("Type", c => c.SeriesType.ToString())
                     .AddTextColumn("YField", c => c.Field)
             },

@@ -1,12 +1,13 @@
 using PixUI;
 using PixUI.Dynamic;
-using PixUI.Dynamic.Design;
+using PixUI.Live;
+using PixUI.Live.Design;
 
 namespace AppBoxDesign;
 
 internal sealed class DataRowEditDialog : Dialog
 {
-    public DataRowEditDialog(DesignContext designContext, DesignController designController, DynamicState state)
+    public DataRowEditDialog(DesignContext designContext, DesignController designController, LiveState state)
     {
         Title.Value = "DataRow Settings";
         Width = 630;
@@ -32,7 +33,7 @@ internal sealed class DataRowEditDialog : Dialog
 
     private readonly DesignContext _designContext;
     private readonly DesignController _designController;
-    private readonly DynamicState _state;
+    private readonly LiveState _state;
     // private readonly State<bool> _isFromQuery;
 
     protected override Widget BuildBody()

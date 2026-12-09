@@ -1,15 +1,15 @@
 using AppBoxClient.Dynamic;
 using AppBoxCore;
 using PixUI;
-using PixUI.Dynamic;
-using PixUI.Dynamic.Design;
+using PixUI.Live;
+using PixUI.Live.Design;
 
 namespace AppBoxDesign;
 
 /// <summary>
 /// 动态视图的二进制序列化器
 /// </summary>
-internal sealed class DynamicBinSerializer : IDynamicSerializer
+internal sealed class DynamicBinSerializer : ILiveSerializer
 {
     public DynamicBinSerializer(DesignController controller)
     {
@@ -49,7 +49,7 @@ internal sealed class DynamicBinSerializer : IDynamicSerializer
                 case 1: _controller.Background = reader.ReadBackground(); break;
                 case 2:
                     _controller.StatesController.DataSource =
-                        reader.ReadStates(DesignSettings.CreateDynamicStateValue); break;
+                        reader.ReadStates(DesignSettings.CreateLiveStateValue); break;
                 case 3: rootElement = (DesignElement)ReadWidget(ref reader, string.Empty); break;
                 default: throw SerializationException.ReadUnknownField(nameof(DynamicBinSerializer), fieldId);
             }
@@ -138,7 +138,7 @@ internal sealed class DynamicBinSerializer : IDynamicSerializer
     {
         Widget result = null!;
         DesignElement element = null!;
-        DynamicWidgetMeta meta = null!;
+        LiveWidgetMeta meta = null!;
 
         while (true)
         {
@@ -156,7 +156,7 @@ internal sealed class DynamicBinSerializer : IDynamicSerializer
                     continue;
                 }
 
-                meta = DynamicWidgetManager.GetByName(type);
+                meta = LiveWidgetManager.GetByName(type);
                 if (meta.IsReversedWrapElement)
                 {
                     result = meta.CreateInstance();
@@ -223,13 +223,13 @@ internal static class WriteExtensions
     {
         public void WriteEndObject() => writer.WriteString(null);
 
-        public void WriteBackground(DynamicBackground background)
+        public void WriteBackground(LiveViewBackground background)
         {
             writer.WriteVariant(background.ImageData!.Length);
             writer.WriteBytes(background.ImageData);
         }
 
-        public void WriteStates(IList<DynamicState>? states)
+        public void WriteStates(IList<LiveState>? states)
         {
             if (states == null || states.Count == 0)
             {
@@ -244,7 +244,7 @@ internal static class WriteExtensions
             }
         }
 
-        public void WriteState(DynamicState state)
+        public void WriteState(LiveState state)
         {
             writer.WriteString(state.Name);
             writer.WriteByte((byte)state.Type);
@@ -262,7 +262,7 @@ internal static class WriteExtensions
             writer.WriteFieldEnd(); //保留
         }
 
-        public void WriteDynamicValue(in DynamicValue value, DynamicPropertyMeta propertyMeta)
+        public void WriteDynamicValue(in LiveValue value, LivePropertyMeta propertyMeta)
         {
             writer.WriteByte((byte)value.From);
 

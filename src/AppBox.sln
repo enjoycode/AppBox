@@ -85,6 +85,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PixUI.Live.Design", "..\ext
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PixUI.Live.Json", "..\ext\PixUI\src\PixUI.Live.Json\PixUI.Live.Json.csproj", "{3EFFF092-12D1-44E7-A01A-E933767BE51A}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PixUI.SourceGenerator", "..\ext\PixUI\src\PixUI.SourceGenerator\PixUI.SourceGenerator.csproj", "{3C16219B-910F-4D2E-8E47-5CCEEF6AADF5}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LiveChartsGenerators", "..\ext\PixUI\ext\LiveCharts2\generators\LiveChartsGenerators\LiveChartsGenerators.csproj", "{86AF2B99-06AC-4680-8F05-2D980BE3887D}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -247,6 +251,14 @@ Global
 		{3EFFF092-12D1-44E7-A01A-E933767BE51A}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{3EFFF092-12D1-44E7-A01A-E933767BE51A}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{3EFFF092-12D1-44E7-A01A-E933767BE51A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3C16219B-910F-4D2E-8E47-5CCEEF6AADF5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3C16219B-910F-4D2E-8E47-5CCEEF6AADF5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3C16219B-910F-4D2E-8E47-5CCEEF6AADF5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3C16219B-910F-4D2E-8E47-5CCEEF6AADF5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{86AF2B99-06AC-4680-8F05-2D980BE3887D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{86AF2B99-06AC-4680-8F05-2D980BE3887D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{86AF2B99-06AC-4680-8F05-2D980BE3887D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{86AF2B99-06AC-4680-8F05-2D980BE3887D}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -272,6 +284,8 @@ Global
 		{0277CC02-683B-487A-99F9-BD9023455537} = {85ACE26B-88CA-4817-A24D-C50E5A5D430F}
 		{C553BB5D-CB85-45C5-8561-F35BA4B4491C} = {85ACE26B-88CA-4817-A24D-C50E5A5D430F}
 		{3EFFF092-12D1-44E7-A01A-E933767BE51A} = {85ACE26B-88CA-4817-A24D-C50E5A5D430F}
+		{3C16219B-910F-4D2E-8E47-5CCEEF6AADF5} = {85ACE26B-88CA-4817-A24D-C50E5A5D430F}
+		{86AF2B99-06AC-4680-8F05-2D980BE3887D} = {85ACE26B-88CA-4817-A24D-C50E5A5D430F}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {0AED9DEB-9800-4131-95EE-564DCE3157C0}
