@@ -95,7 +95,15 @@
     </ItemGroup>
 
     <ItemGroup>
+      <Folder Include="AI\Tools\" />
       <Folder Include="AI\View\" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <EmbeddedResource Include="AI\Skills\**\*" />
+      <EmbeddedResource Include="..\..\ext\PixUI\src\skills\pixui-expert\**\*">
+          <Link>AI\Skills\pixui-expert\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      </EmbeddedResource>
     </ItemGroup>
 
 </Project>

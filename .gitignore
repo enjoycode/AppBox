@@ -4,5 +4,6 @@ obj/
 riderModule.iml
 /_ReSharper.Caches/
 .idea
+.codex
 .DS_Store
 /prometheus/
