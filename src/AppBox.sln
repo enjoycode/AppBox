@@ -89,6 +89,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PixUI.SourceGenerator", "..
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LiveChartsGenerators", "..\ext\PixUI\ext\LiveCharts2\generators\LiveChartsGenerators\LiveChartsGenerators.csproj", "{86AF2B99-06AC-4680-8F05-2D980BE3887D}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PixUI.ChainExtensions", "..\ext\PixUI\src\PixUI.ChainExtensions\PixUI.ChainExtensions.csproj", "{A24C75B9-6852-4130-B494-E12938870847}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -259,6 +261,10 @@ Global
 		{86AF2B99-06AC-4680-8F05-2D980BE3887D}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{86AF2B99-06AC-4680-8F05-2D980BE3887D}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{86AF2B99-06AC-4680-8F05-2D980BE3887D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A24C75B9-6852-4130-B494-E12938870847}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A24C75B9-6852-4130-B494-E12938870847}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A24C75B9-6852-4130-B494-E12938870847}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A24C75B9-6852-4130-B494-E12938870847}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -286,6 +292,7 @@ Global
 		{3EFFF092-12D1-44E7-A01A-E933767BE51A} = {85ACE26B-88CA-4817-A24D-C50E5A5D430F}
 		{3C16219B-910F-4D2E-8E47-5CCEEF6AADF5} = {85ACE26B-88CA-4817-A24D-C50E5A5D430F}
 		{86AF2B99-06AC-4680-8F05-2D980BE3887D} = {85ACE26B-88CA-4817-A24D-C50E5A5D430F}
+		{A24C75B9-6852-4130-B494-E12938870847} = {85ACE26B-88CA-4817-A24D-C50E5A5D430F}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {0AED9DEB-9800-4131-95EE-564DCE3157C0}

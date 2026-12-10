@@ -128,6 +128,7 @@ partial class DesignContext
                 .AddMetadataReference(ViewsProjectId, MetadataReferences.PixUILib)
                 .AddMetadataReference(ViewsProjectId, MetadataReferences.PixUIDrawingLib)
                 .AddMetadataReference(ViewsProjectId, MetadataReferences.PixUIWidgetsLib)
+                .AddMetadataReference(ViewsProjectId, MetadataReferences.PixUIChainExtensionsLib)
                 .AddMetadataReference(ViewsProjectId, MetadataReferences.MaterialIconsLib)
                 .AddMetadataReference(ViewsProjectId, MetadataReferences.LiveChartsCoreLib) //TODO: 根据需要
                 .AddMetadataReference(ViewsProjectId, MetadataReferences.PixUILiveChartsLib) //TODO: 根据需要

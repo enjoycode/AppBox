@@ -31,8 +31,9 @@ internal static class MetadataReferences
         string[] clientLibs =
         [
             "PixUI.dll", "PixUI.Drawing.dll", "PixUI.Widgets.dll", "PixUI.MaterialIcons.dll",
+            "PixUI.ChainExtensions.dll",
             "LiveChartsCore.dll", "PixUI.LiveCharts.dll", "PixUI.LiveCharts.Widgets.dll",
-            "PixUI.Dynamic.dll", "AppBoxClient.dll", "AppBoxClientUI.dll"
+            "PixUI.Live.dll", "AppBoxClient.dll", "AppBoxClientUI.dll"
         ];
         string[] serverLibs = ["AppBoxStore.dll"];
 
@@ -100,7 +101,8 @@ internal static class MetadataReferences
     internal static MetadataReference LiveChartsCoreLib => GetClientLib("LiveChartsCore.dll");
     internal static MetadataReference PixUILiveChartsLib => GetClientLib("PixUI.LiveCharts.dll");
     internal static MetadataReference PixUILiveChartsWidgetsLib => GetClientLib("PixUI.LiveCharts.Widgets.dll");
-    internal static MetadataReference PixUIDynamicLib => GetClientLib("PixUI.Dynamic.dll");
+    internal static MetadataReference PixUIChainExtensionsLib => GetClientLib("PixUI.ChainExtensions.dll");
+    internal static MetadataReference PixUILiveLib => GetClientLib("PixUI.Live.dll");
     internal static MetadataReference AppBoxCoreLib => GetCommonLib("AppBoxCore.dll");
     internal static MetadataReference AppBoxClientLib => GetClientLib("AppBoxClient.dll");
     internal static MetadataReference AppBoxClientUILib => GetClientLib("AppBoxClientUI.dll");
@@ -190,6 +192,7 @@ internal static class MetadataReferences
             PixUILib,
             PixUIDrawingLib,
             PixUIWidgetsLib,
+            PixUIChainExtensionsLib,
             MaterialIconsLib,
             AppBoxCoreLib,
             AppBoxClientLib,
@@ -205,7 +208,7 @@ internal static class MetadataReferences
 
         if (usedDynamic)
         {
-            deps.Add(PixUIDynamicLib);
+            deps.Add(PixUILiveLib);
         }
 
         return deps;

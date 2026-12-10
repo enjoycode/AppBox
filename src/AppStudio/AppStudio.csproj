@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <TargetFramework>net10.0</TargetFramework>
+        <TargetFramework>net11.0</TargetFramework>
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
         <AssemblyName>AppBoxStudio</AssemblyName>
@@ -12,6 +12,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\..\ext\PixUI\src\PixUI.ChainExtensions\PixUI.ChainExtensions.csproj" />
         <ProjectReference Include="..\..\ext\PixUI\src\PixUI.CodeEditor.Roslyn\PixUI.CodeEditor.Roslyn.csproj" />
         <ProjectReference Include="..\..\ext\PixUI\src\PixUI.CodeEditor.Text\PixUI.CodeEditor.Text.csproj" />
         <ProjectReference Include="..\..\ext\PixUI\src\PixUI.CodeEditor\PixUI.CodeEditor.csproj"/>
