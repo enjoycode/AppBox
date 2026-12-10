@@ -78,19 +78,20 @@ internal sealed class AIGeneratePad : View
             return;
         }
 
-        _running.Value = true;
-        try
-        {
-            await aiGenerator.Chat.SendUserPrompt(prompt);
-        }
-        catch (Exception e)
-        {
-            Notification.Error(e.Message);
-        }
-        finally
-        {
-            _running.Value = false;
-        }
+        throw new NotImplementedException();
+        // _running.Value = true;
+        // try
+        // {
+        //     await aiGenerator.Chat.SendUserPrompt(prompt);
+        // }
+        // catch (Exception e)
+        // {
+        //     Notification.Error(e.Message);
+        // }
+        // finally
+        // {
+        //     _running.Value = false;
+        // }
     }
 }
 

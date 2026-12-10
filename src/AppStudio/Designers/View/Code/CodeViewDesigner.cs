@@ -174,8 +174,8 @@ internal sealed class CodeViewDesigner : View, IDesignerWithProblems, IAIGenerat
 
     void IDesigner.OnClose()
     {
-        _chat?.Dispose();
-        _chat = null;
+        // _chat?.Dispose();
+        // _chat = null;
     }
 
     protected override void DisposeInternal()
@@ -185,17 +185,6 @@ internal sealed class CodeViewDesigner : View, IDesignerWithProblems, IAIGenerat
     }
 
     #region ====AI====
-
-    private AIChatForViewCodeGenerate? _chat;
-
-    AIChat IAIGeneratable.Chat
-    {
-        get
-        {
-            _chat ??= new AIChatForViewCodeGenerate(DesignStore.AIModelName, DesignStore.AIApiUrl, this);
-            return _chat;
-        }
-    }
 
     string IAIGeneratable.GetCurrentContent() => _codeEditorController.Document.TextContent;
 

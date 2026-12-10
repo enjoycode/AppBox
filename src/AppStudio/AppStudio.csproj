@@ -12,6 +12,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\..\ext\PixUI\src\PixUI.AIChatBox\PixUI.AIChatBox.csproj" />
         <ProjectReference Include="..\..\ext\PixUI\src\PixUI.ChainExtensions\PixUI.ChainExtensions.csproj" />
         <ProjectReference Include="..\..\ext\PixUI\src\PixUI.CodeEditor.Roslyn\PixUI.CodeEditor.Roslyn.csproj" />
         <ProjectReference Include="..\..\ext\PixUI\src\PixUI.CodeEditor.Text\PixUI.CodeEditor.Text.csproj" />
@@ -29,8 +30,12 @@
     </ItemGroup>
 
     <ItemGroup>
+        <PackageReference Include="Microsoft.Agents.AI.Foundry" Version="1.5.0" />
+        <PackageReference Include="Microsoft.Agents.AI.OpenAI" Version="1.28.0" />
+    </ItemGroup>
+
+    <ItemGroup>
         <None Remove="Resources\Galaxy.webp"/>
-        <EmbeddedResource Include="AI\View\SystemPrompt.md" />
         <EmbeddedResource Include="DummyCode\ServiceBaseDummyCode.cs" />
         <EmbeddedResource Include="DummyCode\ServiceProxyDummyCode.cs" />
         <EmbeddedResource Include="DummyCode\ViewBaseDummyCode.cs" />
@@ -42,10 +47,6 @@
         </None>
         <None Remove="Resources\LoginBG.webp" />
         <EmbeddedResource Include="Resources\LoginBG.webp" />
-        <None Remove="AI\View\Widgets.md" />
-        <EmbeddedResource Include="AI\View\Widgets.md" />
-        <None Remove="AI\View\Rules.md" />
-        <EmbeddedResource Include="AI\View\Rules.md" />
         <Compile Remove="DummyCode\WorkflowBaseDummyCode.cs" />
         <EmbeddedResource Include="DummyCode\WorkflowBaseDummyCode.cs" />
     </ItemGroup>
@@ -91,6 +92,10 @@
         <PackageReference Include="System.Composition.TypedParts" Version="10.0.13" />
         <PackageReference Include="System.Configuration.ConfigurationManager" Version="10.0.13" />
         <PackageReference Include="System.IO.Pipelines" Version="9.0.9" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <Folder Include="AI\View\" />
     </ItemGroup>
 
 </Project>
