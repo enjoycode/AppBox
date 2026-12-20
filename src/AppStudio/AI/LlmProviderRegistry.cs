@@ -94,6 +94,37 @@ internal sealed class LlmProviderRegistry
         }
     }
 
+    /// <summary>当前默认提供者名(设置面板展示用)</summary>
+    public string DefaultName
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _defaultName;
+            }
+        }
+    }
+
+    /// <summary>注销提供者：默认提供者与被绑定表引用者拒删(带原因抛错)</summary>
+    public void Unregister(string name)
+    {
+        lock (_lock)
+        {
+            if (string.Equals(name, _defaultName, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("默认提供者不可删除，请先将其他提供者设为默认");
+            var users = _bindings
+                .Where(kv => string.Equals(kv.Value, name, StringComparison.OrdinalIgnoreCase))
+                .Select(kv => kv.Key).ToList();
+            if (users.Count > 0)
+                throw new InvalidOperationException($"仍被绑定引用: {string.Join(", ", users)}");
+            if (!_providers.Remove(name))
+                throw new KeyNotFoundException("未注册的提供者: " + name);
+            _clients.Remove(name);
+            Save();
+        }
+    }
+
     /// <summary>null=默认提供者；按名缓存IChatClient实例</summary>
     public IChatClient GetChatClient(string? providerName)
     {

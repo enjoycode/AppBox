@@ -33,6 +33,8 @@ internal static class AIRuntime
             Workflow = new TaskWorkflow(Tasks, Factory, Sessions, context);
             Runner = new BackgroundTaskRunner(Tasks, Workflow, () => designStore.ActiveAppId.Value);
             Runner.Start();
+            //PM单例装配：工具绑定注册表+当前应用解析器，会话按应用隔离(pm-chat-{appId})
+            ProjectManagerAgent.Initialize(context);
         }
     }
 
@@ -45,6 +47,7 @@ internal static class AIRuntime
             {
                 Runner?.Dispose();
                 Factory?.Dispose();
+                ProjectManagerAgent.Shutdown();
             }
             finally
             {
