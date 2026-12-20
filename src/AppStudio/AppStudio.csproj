@@ -95,7 +95,6 @@
     </ItemGroup>
 
     <ItemGroup>
-      <Folder Include="AI\Tools\" />
       <Folder Include="AI\View\" />
     </ItemGroup>
 

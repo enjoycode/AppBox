@@ -1,0 +1,191 @@
+using System.ClientModel;
+using System.Text.Json;
+using Microsoft.Extensions.AI;
+using OpenAI;
+
+namespace AppBoxDesign.AI;
+
+/// <summary>LLM提供者配置(OpenAI兼容端点)</summary>
+internal sealed class LlmProviderConfig
+{
+    public string Name { get; set; } = "default";
+
+    /// <summary>OpenAI兼容端点</summary>
+    public string Url { get; set; } = "";
+
+    public string ApiKey { get; set; } = "local";
+
+    public string Model { get; set; } = "";
+}
+
+/// <summary>
+/// 多提供者管理：按名创建并缓存IChatClient；兼持Agent绑定表(PM与每类ExpertKind各绑一个提供者名，缺省default)。
+/// 提供者是Agent的配置维度，不再是任务字段；持久化providers.json，首次运行以环境变量
+/// APPBOX_AI_URL/APPBOX_AI_KEY/APPBOX_AI_MODEL为种子(凭据不入库)。
+/// </summary>
+internal sealed class LlmProviderRegistry
+{
+    /// <summary>PM Agent在绑定表中的键</summary>
+    public const string PmAgentKey = "PM";
+
+    private static readonly JsonSerializerOptions SerializerOptions = new() { WriteIndented = true };
+
+    private readonly string _filePath;
+    private readonly Lock _lock = new();
+    private readonly Dictionary<string, LlmProviderConfig> _providers = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _bindings = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, IChatClient> _clients = new(StringComparer.OrdinalIgnoreCase);
+    private string _defaultName = "default";
+
+    public LlmProviderRegistry(string? filePath = null)
+    {
+        _filePath = filePath ?? DefaultFilePath;
+        Load();
+    }
+
+    /// <summary>默认存储位置：%LocalAppData%\AppBox\AI\providers.json</summary>
+    public static string DefaultFilePath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AppBox", "AI", "providers.json");
+
+    /// <summary>
+    /// 绑定变更通知(agentKey)：订阅方(ExpertAgentFactory/PM组装)据此重建对应Agent单例——
+    /// 会话独立存储，重建不丢上下文。
+    /// </summary>
+    public event Action<string>? AgentBindingChanged;
+
+    public void Register(LlmProviderConfig config)
+    {
+        if (string.IsNullOrWhiteSpace(config.Name))
+            throw new ArgumentException("提供者名称不能为空", nameof(config));
+        lock (_lock)
+        {
+            _providers[config.Name] = config;
+            _clients.Remove(config.Name); //配置变更后缓存失效
+            Save();
+        }
+    }
+
+    public void SetDefault(string name)
+    {
+        lock (_lock)
+        {
+            if (!_providers.ContainsKey(name))
+                throw new KeyNotFoundException($"未注册的LLM提供者: {name}");
+            _defaultName = name;
+            Save();
+        }
+    }
+
+    public LlmProviderConfig Get(string name)
+    {
+        lock (_lock)
+        {
+            return _providers.TryGetValue(name, out var config)
+                ? config
+                : throw new KeyNotFoundException($"未注册的LLM提供者: {name}");
+        }
+    }
+
+    public IReadOnlyList<LlmProviderConfig> List()
+    {
+        lock (_lock)
+        {
+            return [.. _providers.Values];
+        }
+    }
+
+    /// <summary>null=默认提供者；按名缓存IChatClient实例</summary>
+    public IChatClient GetChatClient(string? providerName)
+    {
+        lock (_lock)
+        {
+            var name = providerName ?? _defaultName;
+            if (_clients.TryGetValue(name, out var cached))
+                return cached;
+            if (!_providers.TryGetValue(name, out var config))
+                throw new KeyNotFoundException($"未注册的LLM提供者: {name}");
+            if (string.IsNullOrWhiteSpace(config.Url) || string.IsNullOrWhiteSpace(config.Model))
+                throw new InvalidOperationException(
+                    $"提供者[{name}]配置不完整(Url/Model为空)：请配置{Path.GetFileName(_filePath)}或环境变量APPBOX_AI_URL/APPBOX_AI_MODEL");
+
+            var openAiClient = new OpenAIClient(new ApiKeyCredential(config.ApiKey),
+                new OpenAIClientOptions { Endpoint = new Uri(config.Url) });
+#pragma warning disable OPENAI001
+            var client = openAiClient.GetResponsesClient().AsIChatClient(config.Model);
+#pragma warning restore OPENAI001
+            _clients[name] = client;
+            return client;
+        }
+    }
+
+    /// <summary>agentKey="PM"或ExpertKind名；写绑定表并通知重建对应Agent单例</summary>
+    public void Bind(string agentKey, string providerName)
+    {
+        lock (_lock)
+        {
+            if (!_providers.ContainsKey(providerName))
+                throw new KeyNotFoundException($"未注册的LLM提供者: {providerName}");
+            _bindings[agentKey] = providerName;
+            Save();
+        }
+
+        AgentBindingChanged?.Invoke(agentKey);
+    }
+
+    /// <summary>未显式绑定返回默认提供者名</summary>
+    public string GetBinding(string agentKey)
+    {
+        lock (_lock)
+        {
+            return _bindings.TryGetValue(agentKey, out var name) ? name : _defaultName;
+        }
+    }
+
+    private void Load()
+    {
+        if (File.Exists(_filePath))
+        {
+            var persisted = JsonSerializer.Deserialize<PersistedState>(File.ReadAllText(_filePath), SerializerOptions);
+            if (persisted is not null)
+            {
+                foreach (var config in persisted.Providers)
+                    _providers[config.Name] = config;
+                foreach (var (key, name) in persisted.Bindings)
+                    _bindings[key] = name;
+                if (!string.IsNullOrWhiteSpace(persisted.Default) && _providers.ContainsKey(persisted.Default))
+                    _defaultName = persisted.Default;
+                return;
+            }
+        }
+
+        //首次运行：环境变量种子(凭据不入库)
+        _providers["default"] = new LlmProviderConfig
+        {
+            Name = "default",
+            Url = Environment.GetEnvironmentVariable("APPBOX_AI_URL") ?? "",
+            ApiKey = Environment.GetEnvironmentVariable("APPBOX_AI_KEY") ?? "local",
+            Model = Environment.GetEnvironmentVariable("APPBOX_AI_MODEL") ?? "",
+        };
+    }
+
+    private void Save()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
+        var state = new PersistedState
+        {
+            Default = _defaultName,
+            Providers = [.. _providers.Values],
+            Bindings = new Dictionary<string, string>(_bindings),
+        };
+        var tmpPath = _filePath + ".tmp";
+        File.WriteAllText(tmpPath, JsonSerializer.Serialize(state, SerializerOptions));
+        File.Move(tmpPath, _filePath, true);
+    }
+
+    private sealed class PersistedState
+    {
+        public string Default { get; set; } = "default";
+        public List<LlmProviderConfig> Providers { get; set; } = [];
+        public Dictionary<string, string> Bindings { get; set; } = [];
+    }
+}
