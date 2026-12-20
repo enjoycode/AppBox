@@ -20,14 +20,23 @@ internal enum ExpertKind
 /// 改绑定经AgentBindingChanged弃缓存重建——旧实例可能仍被运行中任务持有，只弃引用不Dispose。
 /// Instructions为正式提示词(系统提示词待办已落地)：通用操作纪律+按类角色技能面；伪代码语法细节以各技能包说明书(load_skill)为准，提示词不重复手册。
 /// </summary>
-internal sealed class ExpertAgentFactory(
-    DesignContext designContext,
-    LlmProviderRegistry registry) : IDisposable
+internal sealed class ExpertAgentFactory : IDisposable
 {
+    private readonly DesignContext _designContext;
+    private readonly LlmProviderRegistry _registry;
+
     private readonly record struct Entry(AIAgent Agent, AgentSkillsProvider? Skills);
 
     private readonly Dictionary<ExpertKind, Entry> _agents = new();
     private readonly Lock _lock = new();
+
+    public ExpertAgentFactory(DesignContext designContext, LlmProviderRegistry registry)
+    {
+        _designContext = designContext;
+        _registry = registry;
+        //构造即订阅绑定变更(与Dispose退订成对)：键命中ExpertKind则弃缓存，下次Get重建
+        registry.AgentBindingChanged += OnAgentBindingChanged;
+    }
 
     /// <summary>单例：按kind首建后缓存返回，跨任务复用</summary>
     public AIAgent Get(ExpertKind kind)
@@ -54,7 +63,7 @@ internal sealed class ExpertAgentFactory(
 
     public void Dispose()
     {
-        registry.AgentBindingChanged -= OnAgentBindingChanged;
+        _registry.AgentBindingChanged -= OnAgentBindingChanged;
         lock (_lock)
         {
             foreach (var entry in _agents.Values)
@@ -65,7 +74,7 @@ internal sealed class ExpertAgentFactory(
 
     private Entry Build(ExpertKind kind)
     {
-        var skills = SkillMounts.For(kind, designContext);
+        var skills = SkillMounts.For(kind, _designContext);
         AgentSkillsProvider? provider = skills.Count == 0 ? null : new AgentSkillsProvider(skills,
             new AgentSkillsProviderOptions
             {
@@ -74,7 +83,7 @@ internal sealed class ExpertAgentFactory(
                 DisableReadSkillResourceApproval = true,
                 DisableRunSkillScriptApproval = true,
             });
-        var chatClient = registry.GetChatClient(registry.GetBinding(kind.ToString()));
+        var chatClient = _registry.GetChatClient(_registry.GetBinding(kind.ToString()));
         var options = new ChatClientAgentOptions
         {
             Name = $"{kind}Expert",

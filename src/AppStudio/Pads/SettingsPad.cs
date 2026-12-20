@@ -22,7 +22,8 @@ internal sealed class SettingsPad : View
 
     private readonly Column _body;
 
-    private static LlmProviderRegistry Providers => AIRuntime.Providers!;
+    //配置面懒建注册表：AI Designer未打开也可管理(AIRuntime.Providers惰性创建，仅落盘不组装)
+    private static LlmProviderRegistry Providers => AIRuntime.Providers;
 
     private static readonly string[] AgentKeys = ["PM", .. Enum.GetNames<ExpertKind>()];
 

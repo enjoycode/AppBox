@@ -11,6 +11,9 @@ internal sealed class AIDesignerCommand(DesignContext context) : DesignCommand(c
     {
         try
         {
+            //AI六件套惰性组装(幂等，仅首次生效)：先接线再建节点——
+            //AppDesigner子视图构造时需AIRuntime.Tasks/Workflow等就位；Runner自此开始轮询派工
+            AIRuntime.Initialize(context);
             _node ??= new AIDesignerNode();
             DesignStore.OpenOrActiveDesigner(_node, null);
         }

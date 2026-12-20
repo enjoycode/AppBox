@@ -26,7 +26,7 @@ internal static class ProjectManagerAgent
             if (_context is not null)
                 return;
             _context = context;
-            AIRuntime.Providers!.AgentBindingChanged += OnBindingChanged;
+            AIRuntime.Providers.AgentBindingChanged += OnBindingChanged;
             _agent = Build();
         }
     }
@@ -80,7 +80,7 @@ internal static class ProjectManagerAgent
     private static AIAgent Build()
     {
         var context = _context ?? throw new InvalidOperationException("ProjectManagerAgent尚未初始化(AIRuntime.Initialize未调用)");
-        var registry = AIRuntime.Providers ?? throw new InvalidOperationException("LlmProviderRegistry尚未装配");
+        var registry = AIRuntime.Providers; //配置面懒建保证可用(Build必在AIRuntime.Initialize/InitializeForTests之后)
         var tools = new PMTools(AIRuntime.Tasks!, () => ((DesignStore)context.DesignUIService).ActiveAppId.Value);
         return new ChatClientAgent(registry.GetChatClient(registry.GetBinding(BindingKey)), new ChatClientAgentOptions
         {

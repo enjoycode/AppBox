@@ -132,5 +132,11 @@ internal sealed class AppDesigner : View, IDesigner
     {
     }
 
-    public void OnClose() => DetachChildren();
+    public void OnClose()
+    {
+        DetachChildren();
+        //六件套随AI Designer页签关闭释放(Runner取消为fire-and-forget不阻塞UI)；
+        //重开AI Designer经AIDesignerCommand→AIRuntime.Initialize惰性重组(幂等守卫在Runner位，关闭后自然放行)
+        AIRuntime.Shutdown();
+    }
 }
