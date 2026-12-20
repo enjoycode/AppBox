@@ -11,7 +11,7 @@ namespace AppBoxDesign.AI;
 /// </summary>
 internal sealed class SessionStore(string? directory = null)
 {
-    private static readonly JsonSerializerOptions SerializerOptions = new() { WriteIndented = true };
+    private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
 
     private readonly string _directory = directory ?? DefaultDirectory;
 
@@ -27,8 +27,9 @@ internal sealed class SessionStore(string? directory = null)
             return null;
         try
         {
-            var element = JsonSerializer.Deserialize<JsonElement>(await File.ReadAllTextAsync(path, ct).ConfigureAwait(false));
-            return await agent.DeserializeSessionAsync(element, SerializerOptions, ct).ConfigureAwait(false);
+            var element = JsonDocument.Parse(await File.ReadAllTextAsync(path, ct).ConfigureAwait(false)).RootElement.Clone();
+            //序列化选项必须交给agent默认(多态契约)，仅文件落盘用本类排版选项
+            return await agent.DeserializeSessionAsync(element, cancellationToken: ct).ConfigureAwait(false);
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or ArgumentException)
         {
@@ -38,14 +39,17 @@ internal sealed class SessionStore(string? directory = null)
         }
     }
 
-    /// <summary>agent.SerializeSessionAsync → JsonElement → 写文件(临时文件+原子替换)</summary>
+    /// <summary>agent.SerializeSessionAsync(默认选项保多态契约) → JsonElement → 排版写文件(临时文件+原子替换)</summary>
     public async Task SaveAsync(AIAgent agent, string sessionId, AgentSession session, CancellationToken ct = default)
     {
-        var element = await agent.SerializeSessionAsync(session, SerializerOptions, ct).ConfigureAwait(false);
+        var element = await agent.SerializeSessionAsync(session, cancellationToken: ct).ConfigureAwait(false);
         Directory.CreateDirectory(_directory);
         var path = GetPath(sessionId);
         var tmpPath = path + ".tmp";
-        await File.WriteAllTextAsync(tmpPath, JsonSerializer.Serialize(element, SerializerOptions), ct).ConfigureAwait(false);
+        await using (var stream = File.Create(tmpPath))
+        {
+            await JsonSerializer.SerializeAsync(stream, element, WriteOptions, ct).ConfigureAwait(false);
+        }
         File.Move(tmpPath, path, true);
     }
 

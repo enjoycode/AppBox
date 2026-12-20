@@ -103,25 +103,4 @@
       </Reference>
     </ItemGroup>
 
-    <ItemGroup>
-      <Compile Include="..\AppStudio\AI\AIChat.cs">
-        <Link>AI\View\AIChat.cs</Link>
-      </Compile>
-      <Compile Include="..\AppStudio\AI\AIChatObjects.cs">
-        <Link>AI\View\AIChatObjects.cs</Link>
-      </Compile>
-    </ItemGroup>
-
-    <ItemGroup>
-      <EmbeddedResource Include="..\AppStudio\AI\View\SystemPrompt.md">
-        <Link>AI/View/SystemPrompt.md</Link>
-      </EmbeddedResource>
-    </ItemGroup>
-
-    <ItemGroup>
-      <EmbeddedResource Include="..\AppStudio\AI\View\Widgets.md">
-        <Link>AI/View/Widgets.md</Link>
-      </EmbeddedResource>
-    </ItemGroup>
-
 </Project>

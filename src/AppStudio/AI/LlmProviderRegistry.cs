@@ -37,6 +37,9 @@ internal sealed class LlmProviderRegistry
     private readonly Dictionary<string, IChatClient> _clients = new(StringComparer.OrdinalIgnoreCase);
     private string _defaultName = "default";
 
+    /// <summary>测试接缝：L0无头测试注入桩IChatClient(按提供者名缓存复用)，非null时优先于OpenAI管道</summary>
+    internal Func<string, IChatClient>? ChatClientFactory;
+
     public LlmProviderRegistry(string? filePath = null)
     {
         _filePath = filePath ?? DefaultFilePath;
@@ -133,6 +136,8 @@ internal sealed class LlmProviderRegistry
             var name = providerName ?? _defaultName;
             if (_clients.TryGetValue(name, out var cached))
                 return cached;
+            if (ChatClientFactory is { } clientFactory)
+                return _clients[name] = clientFactory(name);
             if (!_providers.TryGetValue(name, out var config))
                 throw new KeyNotFoundException($"未注册的LLM提供者: {name}");
             if (string.IsNullOrWhiteSpace(config.Url) || string.IsNullOrWhiteSpace(config.Model))

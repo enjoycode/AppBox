@@ -97,43 +97,21 @@ internal sealed class TaskKanBanView : View
 
     #region ====拖拽白名单====
 
-    private static bool IsAllowedTransition(AITaskStatus from, AITaskStatus to) => (from, to) switch
-    {
-        (AITaskStatus.Todo, AITaskStatus.Doing) => true,
-        (AITaskStatus.Doing, AITaskStatus.Todo) => true,
-        (AITaskStatus.WaitingForHuman, AITaskStatus.Doing) => true,
-        (AITaskStatus.WaitingForHuman, AITaskStatus.Todo) => true,
-        (AITaskStatus.Failed, AITaskStatus.Doing) => true,
-        (AITaskStatus.Failed, AITaskStatus.Todo) => true,
-        _ => false,
-    };
-
     private bool CanDrop(KanBanColumn<AITask> targetColumn, AITask task, DragEvent dragEvent)
     {
         var from = task.Status;
         var to = _statusByColumn[targetColumn];
         if (from == to)
             return true; //同列重排允许放置，CardMoved里统一Reload还原(v1不持久化列内顺序)
-        if (!IsAllowedTransition(from, to))
+        if (!TaskTransitions.IsAllowedTransition(from, to))
             return false;
-        if (from == AITaskStatus.Todo && to == AITaskStatus.Doing && !DependenciesSatisfied(task, out var missing))
+        if (from == AITaskStatus.Todo && to == AITaskStatus.Doing &&
+            !TaskTransitions.DependenciesSatisfied(task, _snapshot, out var missing))
         {
             NotifyBlocked(task, missing);
             return false;
         }
         return true;
-    }
-
-    /// <summary>DependsOn全Done方可派工；已删除前序视为满足(基于本列快照的同步判定)</summary>
-    private bool DependenciesSatisfied(AITask task, out List<string> missing)
-    {
-        missing = [];
-        foreach (var dep in task.DependsOn)
-        {
-            if (_snapshot.TryGetValue(dep, out var pre) && pre.Status != AITaskStatus.Done)
-                missing.Add(pre.Title);
-        }
-        return missing.Count == 0;
     }
 
     private void NotifyBlocked(AITask task, List<string> missing)
@@ -327,7 +305,8 @@ internal sealed class TaskKanBanView : View
             column.Children.Add(new Text(task.Result!) { FontSize = 11f, TextColor = Colors.Gray, MaxLines = 2 });
         }
 
-        if (task.Status == AITaskStatus.Todo && !DependenciesSatisfied(task, out var missing))
+        if (task.Status == AITaskStatus.Todo &&
+            !TaskTransitions.DependenciesSatisfied(task, _snapshot, out var missing))
             column.Children.Add(new Text("待前序：" + string.Join("、", missing)) { FontSize = 11f, TextColor = new Color(0xFF8E24AA), MaxLines = 2 });
 
         var footer = new Row(VerticalAlignment.Middle, 6);
@@ -369,7 +348,7 @@ internal sealed class TaskKanBanView : View
     {
         var editorController = new MarkdownEditorController();
         var editor = new MarkdownEditor(editorController, FormatDetails(task));
-        var canDelete = task.Status is AITaskStatus.Todo or AITaskStatus.Done or AITaskStatus.Failed;
+        var canDelete = TaskTransitions.CanDelete(task);
 
         var dlg = Dialog.Show("任务详情",
             _ => new Container
@@ -396,7 +375,7 @@ internal sealed class TaskKanBanView : View
         var result = await Dialog.ShowConfirmAsync("删除任务", $"确定删除「{task.Title}」？其将作为其他任务前序时按已满足处理。");
         if (result != DialogResult.OK)
             return;
-        if (task.Status is AITaskStatus.Doing or AITaskStatus.WaitingForHuman)
+        if (!TaskTransitions.CanDelete(task))
         {
             Notification.Error("执行中/待人工卡不可删除：请先拖回待办");
             _ = ReloadAsync();
