@@ -14,6 +14,16 @@ internal sealed class DesignStore : IDesignUIService
     {
         _designContext = designContext;
         Commands = new Commands(designContext);
+
+        //激活页签唯一同步点；ActiveAppId为纯计算派生(ToComputed)
+        DesignerController.TabSelectChanged += _ => SyncActiveDesignNode();
+        DesignerController.TabClosed += _ => SyncActiveDesignNode();
+        ActiveAppId = ActiveDesignNode.ToComputed(n => n switch
+        {
+            ApplicationNode appNode => (int?)appNode.Model.Id,
+            ModelNode modelNode => modelNode.AppNode.Model.Id,
+            _ => null,
+        });
     }
 
     private readonly DesignContext _designContext;
@@ -68,6 +78,25 @@ internal sealed class DesignStore : IDesignUIService
     /// 设计器控制器
     /// </summary>
     internal readonly TabController<DesignNode> DesignerController = new(new List<DesignNode>());
+
+    /// <summary>
+    /// 中央区当前激活的设计器页签节点：本类内由TabSelectChanged/TabClosed同步(唯一命令式更新点)
+    /// </summary>
+    internal readonly State<DesignNode?> ActiveDesignNode = (DesignNode?)null;
+
+    /// <summary>
+    /// 当前应用(AI后台执行器据此派工)：从激活页签节点计算——AppDesigner取自身、
+    /// 模型设计器取所属应用、非应用页签或无页签为null(不派工)
+    /// </summary>
+    internal readonly State<int?> ActiveAppId;
+
+    private void SyncActiveDesignNode()
+    {
+        var index = DesignerController.SelectedIndex;
+        ActiveDesignNode.Value = index >= 0 && index < DesignerController.Count
+            ? DesignerController.GetAt(index)
+            : null;
+    }
 
     internal readonly TabController<string> BottomPadController =
         new(new List<string> { BottomPadNames.Problems, BottomPadNames.Usages });
@@ -281,15 +310,6 @@ internal sealed class DesignStore : IDesignUIService
             .ToArray();
         return res;
     }
-
-    #endregion
-
-    #region ====AI Options====
-
-    public static string AIModelName = "gemma4:26b-mlx";
-    public static string AIApiUrl = "http://localhost:11434/api/chat";
-
-    //TODO: 其他选项
 
     #endregion
 }

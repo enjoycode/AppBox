@@ -11,6 +11,8 @@ public sealed class AppStudio : View
         _designContext = new DesignContext(Channel.SessionName, Channel.LeafOrgUnitId);
         _designContext.InitServices(new DesignStore(_designContext), new CheckoutService(),
             new StagedService(), new MetaStoreService(), new PublishService());
+        //AI六件套静态组合根(幂等)，见AppStudio/AI/AGENTS.md
+        AppBoxDesign.AI.AIRuntime.Initialize(_designContext);
 
         Child = new Column
         {

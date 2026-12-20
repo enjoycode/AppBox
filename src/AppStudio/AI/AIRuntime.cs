@@ -1,0 +1,60 @@
+namespace AppBoxDesign.AI;
+
+/// <summary>
+/// 静态组合根(见AGENTS.md“组合与文件布局”)：AppStudio启动时接线AI六件套——
+/// LlmProviderRegistry(缺省提供者经环境变量种子，providers.json落盘) → SessionStore → JsonTaskStore
+/// → ExpertAgentFactory(按挂载矩阵接技能库) → TaskWorkflow(注入verifyContext启用分步校验)
+/// → BackgroundTaskRunner(currentAppProvider接DesignStore.ActiveAppId)。
+/// Shutdown供壳层退出时调用(当前View无卸载钩子，留给AppDesigner宿主接线项一并处理)。
+/// </summary>
+internal static class AIRuntime
+{
+    public static LlmProviderRegistry? Providers { get; private set; }
+    public static SessionStore? Sessions { get; private set; }
+    public static JsonTaskStore? Tasks { get; private set; }
+    public static ExpertAgentFactory? Factory { get; private set; }
+    public static TaskWorkflow? Workflow { get; private set; }
+    public static BackgroundTaskRunner? Runner { get; private set; }
+
+    private static readonly Lock _lock = new();
+
+    /// <summary>幂等：仅首次调用生效；由AppStudio构造时在InitServices之后调用</summary>
+    public static void Initialize(DesignContext context)
+    {
+        lock (_lock)
+        {
+            if (Runner is not null)
+                return;
+            var designStore = (DesignStore)context.DesignUIService;
+            Providers = new LlmProviderRegistry();
+            Sessions = new SessionStore();
+            Tasks = new JsonTaskStore();
+            Factory = new ExpertAgentFactory(context, Providers);
+            Workflow = new TaskWorkflow(Tasks, Factory, Sessions, context);
+            Runner = new BackgroundTaskRunner(Tasks, Workflow, () => designStore.ActiveAppId.Value);
+            Runner.Start();
+        }
+    }
+
+    /// <summary>停机顺序：先停执行器(取消执行中任务，卡片保持Doing)再释放工厂(技能Provider随之释放)</summary>
+    public static void Shutdown()
+    {
+        lock (_lock)
+        {
+            try
+            {
+                Runner?.Dispose();
+                Factory?.Dispose();
+            }
+            finally
+            {
+                Runner = null;
+                Workflow = null;
+                Factory = null;
+                Tasks = null;
+                Sessions = null;
+                Providers = null;
+            }
+        }
+    }
+}

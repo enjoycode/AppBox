@@ -4,7 +4,53 @@ using Microsoft.Agents.AI;
 
 namespace AppBoxDesign.AI;
 
-/// <summary>步骤专家ask_human技能(技能库AskHumanSkill)请求人工输入时抛出，管道侧转WaitingForHuman</summary>
+/// <summary>ask_human脚本登记的暂停请求(每轮运行经BeginRun隔离)</summary>
+internal sealed class PauseRequest
+{
+    public bool Has { get; private set; }
+    public WaitReason Reason { get; private set; }
+    public string Question { get; private set; } = "";
+
+    public void Set(WaitReason reason, string question)
+    {
+        if (Has)
+            return; //一次运行只取第一个提问
+        Has = true;
+        Reason = reason;
+        Question = question;
+    }
+}
+
+/// <summary>运行域门(AsyncLocal)：ask_human暂停请求汇聚 + 写脚本的TouchedModels确定性登记；单worker串行下每轮BeginRun隔离</summary>
+internal static class AgentRunGates
+{
+    private static readonly AsyncLocal<PauseRequest?> Pause = new();
+    private static readonly AsyncLocal<Action<ModelId>?> ModelSink = new();
+
+    public static IDisposable BeginRun(PauseRequest pause, Action<ModelId> registerModel)
+    {
+        var oldPause = Pause.Value;
+        var oldSink = ModelSink.Value;
+        Pause.Value = pause;
+        ModelSink.Value = registerModel;
+        return new Scope(() =>
+        {
+            Pause.Value = oldPause;
+            ModelSink.Value = oldSink;
+        });
+    }
+
+    public static void ReportPause(WaitReason reason, string question) => Pause.Value?.Set(reason, question);
+
+    public static void RecordModel(ModelId id) => ModelSink.Value?.Invoke(id);
+
+    private sealed class Scope(Action onDispose) : IDisposable
+    {
+        public void Dispose() => onDispose();
+    }
+}
+
+/// <summary>TaskWorkflow检测到暂停请求后抛出，转WaitingForHuman(Reason/Question)</summary>
 internal sealed class TaskPausedException(WaitReason reason, string question) : Exception(question)
 {
     public WaitReason Reason { get; } = reason;
@@ -12,74 +58,87 @@ internal sealed class TaskPausedException(WaitReason reason, string question) : 
 }
 
 /// <summary>
-/// 单卡两级编排：规划(编排专家解析设计生成Plan，确定性校验不过重发限2次)→确定循环自首个非Done步骤
-/// 路由对口专家执行+分步校验闭环；ask_human暂停→WaitingForHuman(进度冻结于当前步)，ResumeAsync续跑
-/// 当前步骤会话、步毕回到循环；未处理异常→WaitingForHuman(Recovery)，预期失败→Failed。
-/// 说明：JsonTaskStore返回共享活实例，看板拖卡直接反映在实例状态上；本管道只在合法节点写回，取消时不覆写。
-/// TODO(技能库)：TouchedModels由写脚本确定性注册、整批校验经StepVerifier钩子接入，当前无工具时校验放行。
+/// 单卡两级编排：规划(编排专家出Plan，确定性校验不过重发限2次)→确定循环自首个非Done步骤路由对口专家
+/// (技能库脚本落地编辑)→分步校验闭环(Roslyn诊断回喂限3轮)→编排专家收尾。ask_human经AgentRunGates登记、
+/// 本轮结束即转WaitingForHuman(进度冻结于当前步)；ResumeAsync续跑当前步骤会话，步毕自动推进后续骤；
+/// 未处理异常→WaitingForHuman(Recovery)，预期失败→Failed。TouchedModels由写脚本经门登记后回填。
+/// 说明：JsonTaskStore共享活实例，取消(UI拖卡)直接反映在实例上——取消路径不回写状态。
 /// </summary>
 internal sealed class TaskWorkflow(
     ITaskStore tasks,
     ExpertAgentFactory factory,
-    SessionStore sessions)
+    SessionStore sessions,
+    DesignContext? verifyContext = null)
 {
-    private const int RepairRounds = 3;    // 每步诊断回喂修复上限
-    private const int PlanRegenerate = 2;  // Plan校验不过重发上限
+    private const int RepairRounds = 3;   // 每步诊断回喂修复上限
+    private const int PlanRegenerate = 2; // Plan校验不过重发上限
 
     /// <summary>(任务, 日志)供看板/聊天面板展示</summary>
     public event Action<AITask, string>? Progress;
-
-    /// <summary>
-    /// 分步校验闭环钩子：技能库就绪后注入CommonProblems整批get_model_problems(返回诊断数组，空=通过)。
-    /// null=校验放行(暂无编辑工具时模型无产物可校验)。
-    /// </summary>
-    public Func<TaskStep, Task<string[]>>? StepVerifier { get; init; }
 
     /// <summary>执行一个Doing任务，返回终态(Done/Failed/WaitingForHuman)</summary>
     public Task<AITaskStatus> RunAsync(AITask task, CancellationToken ct) =>
         GuardAsync(task, countAttempt: true, resumeAnswer: null, ct);
 
-    /// <summary>待人工处置后恢复：把人工回答作为用户消息续跑当前步骤会话，步毕回到编排循环(不计新一轮Attempt)</summary>
+    /// <summary>待人工处置后恢复：人工回答作为用户消息续跑当前步骤会话，步毕回编排循环(不计新一轮Attempt)</summary>
     public Task<AITaskStatus> ResumeAsync(AITask task, string humanAnswer, CancellationToken ct) =>
         GuardAsync(task, countAttempt: false, humanAnswer, ct);
 
     private async Task<AITaskStatus> GuardAsync(AITask task, bool countAttempt, string? resumeAnswer, CancellationToken ct)
     {
-        try
+        var pause = new PauseRequest();
+        var touched = new HashSet<ModelId>(task.TouchedModels ?? []);
+        using (AgentRunGates.BeginRun(pause, m => { touched.Add(m); }))
         {
-            return await ExecuteAsync(task, countAttempt, resumeAnswer, ct).ConfigureAwait(false);
-        }
-        catch (TaskPausedException paused)
-        {
-            task.Status = AITaskStatus.WaitingForHuman;
-            task.Reason = paused.Reason;
-            task.Question = paused.Question;
-            await tasks.UpsertAsync(task, ct).ConfigureAwait(false);
-            Report(task, $"待人工[{paused.Reason}]：{paused.Question}");
-            return task.Status;
-        }
-        catch (OperationCanceledException)
-        {
-            //被拖离Doing或应用切换：不回写状态，卡片保持看板侧状态，派回/切回后续跑
-            Report(task, "本轮已取消");
-            return task.Status;
-        }
-        catch (Exception e)
-        {
-            task.Status = AITaskStatus.WaitingForHuman;
-            task.Reason = WaitReason.Recovery;
-            task.Question = $"执行期未处理异常：{e.Message}";
-            await tasks.UpsertAsync(task, ct).ConfigureAwait(false);
-            Report(task, $"异常待恢复：{e.Message}");
-            return task.Status;
+            try
+            {
+                var status = await ExecuteAsync(task, countAttempt, resumeAnswer, pause, touched, ct)
+                    .ConfigureAwait(false);
+                if (pause.Has)
+                    throw new TaskPausedException(pause.Reason, pause.Question);
+                return status;
+            }
+            catch (TaskPausedException paused)
+            {
+                task.Status = AITaskStatus.WaitingForHuman;
+                task.Reason = paused.Reason;
+                task.Question = paused.Question;
+                task.TouchedModels = [.. touched];
+                await tasks.UpsertAsync(task, CancellationToken.None).ConfigureAwait(false);
+                Report(task, $"待人工[{paused.Reason}]：{paused.Question}");
+                return task.Status;
+            }
+            catch (OperationCanceledException)
+            {
+                //被拖离Doing或应用切换：不回写状态(卡片保持看板侧状态)，切回/派回后续跑
+                Report(task, "本轮已取消");
+                return task.Status;
+            }
+            catch (Exception e)
+            {
+                task.Status = AITaskStatus.WaitingForHuman;
+                task.Reason = WaitReason.Recovery;
+                task.Question = "执行期未处理异常：" + e.Message;
+                task.TouchedModels = [.. touched];
+                await tasks.UpsertAsync(task, CancellationToken.None).ConfigureAwait(false);
+                Report(task, "异常待恢复：" + e.Message);
+                return task.Status;
+            }
         }
     }
 
-    private async Task<AITaskStatus> ExecuteAsync(AITask task, bool countAttempt, string? resumeAnswer, CancellationToken ct)
+    private async Task<AITaskStatus> ExecuteAsync(AITask task, bool countAttempt, string? resumeAnswer,
+        PauseRequest pause, HashSet<ModelId> touched, CancellationToken ct)
     {
-        //共享实例可能已被拖回Todo/被删除：入口复查，防旧快照复活
+        //共享实例可能已被拖回Todo/删除：入口复查，防旧快照复活
         if (task.Status != AITaskStatus.Doing)
             return task.Status;
+
+        async Task SaveAsync()
+        {
+            task.TouchedModels = [.. touched];
+            await tasks.UpsertAsync(task, ct).ConfigureAwait(false);
+        }
 
         if (countAttempt)
         {
@@ -88,14 +147,13 @@ internal sealed class TaskWorkflow(
             {
                 task.Status = AITaskStatus.Failed;
                 task.Result = "重试次数耗尽";
-                await tasks.UpsertAsync(task, ct).ConfigureAwait(false);
+                await SaveAsync().ConfigureAwait(false);
                 return task.Status;
             }
         }
-
         task.Status = AITaskStatus.Doing;
         task.PendingAnswer = null; //回答已消费
-        await tasks.UpsertAsync(task, ct).ConfigureAwait(false);
+        await SaveAsync().ConfigureAwait(false);
 
         //1) 规划：一律经编排专家，无旁路；简单需求自然一步
         if (task.Plan is null or { Count: 0 })
@@ -105,10 +163,10 @@ internal sealed class TaskWorkflow(
             {
                 task.Status = AITaskStatus.Failed;
                 task.Result = "Plan校验未通过(重发已尽)，请补充设计细节后重试";
-                await tasks.UpsertAsync(task, ct).ConfigureAwait(false);
+                await SaveAsync().ConfigureAwait(false);
                 return task.Status;
             }
-            await tasks.UpsertAsync(task, ct).ConfigureAwait(false);
+            await SaveAsync().ConfigureAwait(false);
             Report(task, $"Plan已生成：{task.Plan.Count}步");
         }
 
@@ -126,28 +184,30 @@ internal sealed class TaskWorkflow(
                           ?? await agent.CreateSessionAsync(ct).ConfigureAwait(false);
 
             step.Status = AITaskStatus.Doing;
-            await tasks.UpsertAsync(task, ct).ConfigureAwait(false);
+            await SaveAsync().ConfigureAwait(false);
             Report(task, $"步骤{step.Index + 1}/{task.Plan.Count}：{step.TargetType} {string.Join(", ", step.TargetModels)}");
 
             var message = resumePending ? resumeAnswer! : BuildStepPrompt(task, step);
             resumePending = false;
             await agent.RunAsync(message, session, cancellationToken: ct).ConfigureAwait(false);
             await sessions.SaveAsync(agent, sessionId, session, ct).ConfigureAwait(false);
+            if (pause.Has)
+                throw new TaskPausedException(pause.Reason, pause.Question);
 
-            //分步校验闭环：错误回喂本步专家修复(限3轮)，仍不过→步骤Failed、任务Failed中止
-            if (await VerifyStepAsync(step, agent, session, sessionId, ct).ConfigureAwait(false))
+            //分步校验闭环：整批写完后诊断，错误回喂本步专家修复(限3轮)
+            if (await VerifyStepAsync(task, step, agent, session, sessionId, pause, ct).ConfigureAwait(false))
             {
                 task.Status = AITaskStatus.Failed;
                 task.Result = $"步骤{step.Index + 1}({string.Join(", ", step.TargetModels)})校验未过，中止";
-                await tasks.UpsertAsync(task, ct).ConfigureAwait(false);
+                await SaveAsync().ConfigureAwait(false);
                 return task.Status;
             }
 
             step.Status = AITaskStatus.Done;
-            await tasks.UpsertAsync(task, ct).ConfigureAwait(false);
+            await SaveAsync().ConfigureAwait(false);
         }
 
-        //3) 收尾：编排专家在主会话产出Result摘要(终检经StepVerifier钩子，同技能库接线)
+        //3) 收尾：编排专家在主会话产出Result摘要
         var orchestrator = factory.Get(ExpertKind.Orchestrator);
         var mainSessionId = AITask.MakeSessionId(task.Id);
         var mainSession = await sessions.LoadAsync(orchestrator, mainSessionId, ct).ConfigureAwait(false)
@@ -160,34 +220,56 @@ internal sealed class TaskWorkflow(
         task.Result = closing.Text;
         task.Reason = null;
         task.Question = null;
-        await tasks.UpsertAsync(task, ct).ConfigureAwait(false);
+        await SaveAsync().ConfigureAwait(false);
         Report(task, "任务完成");
         return task.Status;
     }
 
-    private async Task<bool> VerifyStepAsync(TaskStep step, Microsoft.Agents.AI.AIAgent agent, AgentSession session,
-        string sessionId, CancellationToken ct)
+    /// <summary>返回true=本步最终失败</summary>
+    private async Task<bool> VerifyStepAsync(AITask task, TaskStep step, Microsoft.Agents.AI.AIAgent agent,
+        AgentSession session, string sessionId, PauseRequest pause, CancellationToken ct)
     {
-        if (StepVerifier is null)
-            return false; //校验随技能库接线，当前放行
+        if (verifyContext is null)
+            return false; //未接校验上下文则放行
 
         for (var round = 0; round < RepairRounds; round++)
         {
-            var problems = await StepVerifier(step).ConfigureAwait(false);
+            var problems = await ProblemsAsync(task, step).ConfigureAwait(false);
             if (problems.Length == 0)
                 return false;
             if (round == RepairRounds - 1)
                 break;
 
-            Report(step, agent, $"诊断{problems.Length}条，回喂修复(第{round + 1}轮)");
+            Report(task, $"步骤{step.Index + 1}诊断{problems.Length}条，回喂修复(第{round + 1}轮)");
             await agent.RunAsync(
                 "本步骤存在以下校验诊断，请在同一会话内修复(整体写回纪律)：\n" + string.Join("\n", problems),
                 session, cancellationToken: ct).ConfigureAwait(false);
             await sessions.SaveAsync(agent, sessionId, session, ct).ConfigureAwait(false);
+            if (pause.Has)
+                throw new TaskPausedException(pause.Reason, pause.Question);
         }
 
         step.Status = AITaskStatus.Failed;
         return true;
+    }
+
+    private async Task<string[]> ProblemsAsync(AITask task, TaskStep step)
+    {
+        var list = new List<string>();
+        var ctx = verifyContext!;
+        foreach (var name in step.TargetModels)
+        {
+            var node = ModelLookup.Find(ctx, task.AppId, step.TargetType, name);
+            if (node is null)
+            {
+                list.Add($"{name}: MODEL_NOT_FOUND");
+                continue;
+            }
+            var problems = await GetProblems.Execute(ctx, node);
+            foreach (var p in problems)
+                list.Add($"{name}: {(p.IsError ? "ERROR" : "WARN")} {p.Message} @ {p.Position}");
+        }
+        return [.. list];
     }
 
     private async Task<List<TaskStep>?> GeneratePlanAsync(AITask task, CancellationToken ct)
@@ -254,13 +336,16 @@ internal sealed class TaskWorkflow(
         }
     }
 
-    /// <summary>确定性校验：连续编号、拓扑有序(Entity→Service/Workflow→View)、每步批次非空</summary>
+    /// <summary>确定性校验：连续编号、拓扑有序(Enum→Entity→Service→View)、每步批次非空、targetType限于v1编辑域</summary>
     private static bool ValidatePlan(List<TaskStep> plan)
     {
         var lastRank = -1;
         for (var i = 0; i < plan.Count; i++)
         {
             if (plan[i].Index != i)
+                return false;
+            // v1编辑域：枚举/实体/服务/视图；工作流与报表等域外类型直接拒绝
+            if (plan[i].TargetType is not (ModelType.Enum or ModelType.Entity or ModelType.Service or ModelType.View))
                 return false;
             var rank = TypeRank(plan[i].TargetType);
             if (rank < lastRank)
@@ -272,17 +357,17 @@ internal sealed class TaskWorkflow(
 
     private static int TypeRank(ModelType type) => type switch
     {
-        ModelType.Entity => 0,
-        ModelType.Service => 1,
-        ModelType.Workflow => 1,
-        ModelType.View => 2,
-        _ => 1, //Enum/Report/Permission等归中间层
+        ModelType.Entity => 1,
+        ModelType.Service => 2,
+        ModelType.Enum => 0,
+        ModelType.View => 3,
+        _ => 3,
     };
 
     private static string BuildPlanPrompt(AITask task, int attempt) =>
         $"请为任务[{task.Title}](标签{task.Tag})产出执行计划JSON数组。\n\n## 设计文档\n{task.Description}" +
         (attempt == 0 ? "" :
-            "\n\n上一次Plan未通过确定性校验(要求：连续编号、Entity→Service/Workflow→View拓扑有序、互引模型同批、每步targetModels非空)，请严格按规则重出。");
+            "\n\n上一次Plan未通过确定性校验(要求：targetType仅限Enum/Entity/Service/View、连续编号、Enum→Entity→Service→View拓扑有序、每步targetModels非空)，工作流/报表等域外模型请剔除并说明，然后严格按规则重出。");
 
     private static string BuildStepPrompt(AITask task, TaskStep step)
     {
@@ -302,10 +387,4 @@ internal sealed class TaskWorkflow(
     }
 
     private void Report(AITask task, string message) => Progress?.Invoke(task, message);
-
-    private void Report(TaskStep step, object agent, string message)
-    {
-        _ = step;
-        _ = agent;
-    } //TODO(技能库)：步骤级细节日志随工具接入补充
 }
