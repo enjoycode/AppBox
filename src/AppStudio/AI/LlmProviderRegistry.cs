@@ -139,10 +139,10 @@ internal sealed class LlmProviderRegistry
                 throw new InvalidOperationException(
                     $"提供者[{name}]配置不完整(Url/Model为空)：请配置{Path.GetFileName(_filePath)}或环境变量APPBOX_AI_URL/APPBOX_AI_MODEL");
 
-            var openAiClient = new OpenAIClient(new ApiKeyCredential(config.ApiKey),
+            var openAIClient = new OpenAIClient(new ApiKeyCredential(config.ApiKey),
                 new OpenAIClientOptions { Endpoint = new Uri(config.Url) });
 #pragma warning disable OPENAI001
-            var client = openAiClient.GetResponsesClient().AsIChatClient(config.Model);
+            var client = openAIClient.GetResponsesClient().AsIChatClient(config.Model);
 #pragma warning restore OPENAI001
             _clients[name] = client;
             return client;

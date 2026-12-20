@@ -5,7 +5,7 @@ namespace AppBoxDesign.AI;
 /// LlmProviderRegistry(缺省提供者经环境变量种子，providers.json落盘) → SessionStore → JsonTaskStore
 /// → ExpertAgentFactory(按挂载矩阵接技能库) → TaskWorkflow(注入verifyContext启用分步校验)
 /// → BackgroundTaskRunner(currentAppProvider接DesignStore.ActiveAppId)。
-/// Shutdown供壳层退出时调用(当前View无卸载钩子，留给AppDesigner宿主接线项一并处理)。
+/// Shutdown已由壳层挂接(AppStudio构造器经AppDomain.ProcessExit调用)，释放顺序：Runner→Factory→PM。
 /// </summary>
 internal static class AIRuntime
 {

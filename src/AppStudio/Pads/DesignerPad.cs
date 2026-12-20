@@ -1,4 +1,5 @@
 using AppBoxCore;
+using AppBoxDesign.AI;
 using PixUI;
 
 namespace AppBoxDesign;
@@ -78,6 +79,13 @@ internal sealed class DesignerPad : View
                     node.Designer = enumDesigner;
                     return enumDesigner;
             }
+        }
+
+        if (node is AIDesignerNode)
+        {
+            var aiDesigner = new AppDesigner(_designContext);
+            node.Designer = aiDesigner;
+            return aiDesigner;
         }
 
         if (node is DependencyNode)

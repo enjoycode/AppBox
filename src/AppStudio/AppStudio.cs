@@ -13,6 +13,8 @@ public sealed class AppStudio : View
             new StagedService(), new MetaStoreService(), new PublishService());
         //AI六件套静态组合根(幂等)，见AppStudio/AI/AGENTS.md
         AppBoxDesign.AI.AIRuntime.Initialize(_designContext);
+        //壳层退出释放AI资源(取消执行中任务、释放Agent与技能Provider)
+        System.AppDomain.CurrentDomain.ProcessExit += (_, _) => AppBoxDesign.AI.AIRuntime.Shutdown();
 
         Child = new Column
         {

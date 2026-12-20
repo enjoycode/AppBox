@@ -57,6 +57,7 @@ internal sealed class MainMenuPad : View
             MenuItem.Item("Publish", MaterialIcons.Publish, cmds.PublishCommand.Execute)
         ]),
         MenuItem.SubMenu("Apps", MaterialIcons.Apps, [
+            MenuItem.Item("AI Designer", MaterialIcons.SmartToy, cmds.AIDesignerCommand.Execute),
             MenuItem.Item("Build", MaterialIcons.Build, cmds.BuildAppCommand.Execute),
             MenuItem.Item("Export", MaterialIcons.Upload, cmds.ExportCommand.Execute),
             MenuItem.Item("Import", MaterialIcons.Download, cmds.ImportCommand.Execute)

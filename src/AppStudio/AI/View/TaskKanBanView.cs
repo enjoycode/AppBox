@@ -1,0 +1,462 @@
+using System.Text;
+using PixUI;
+using PixUI.KanBan;
+using PixUI.Markdown;
+
+namespace AppBoxDesign.AI;
+
+/// <summary>
+/// AI任务看板(宿主：AI Designer上栏)：五列=AITaskStatus五态；卡片含Tag色彩/Attempt/描述摘要/Plan进度；
+/// 拖拽=状态机白名单(OnAllowDrag禁拖Done；OnAllowDrop按矩阵+DependsOn门控，非法回弹)；
+/// CardMoved经ITaskStore.UpsertAsync回写(存储是唯一真相，异常Reload还原)；
+/// 同列重排v1不持久化(Reload还原)；Changed事件经SynchronizationContext编组回UI线程刷新。
+/// 宿主切换应用时以新appId重建实例，移除前先调Detach退订。
+/// </summary>
+internal sealed class TaskKanBanView : View
+{
+    private static readonly (AITaskStatus Status, string Title)[] ColumnDefs =
+    [
+        (AITaskStatus.Todo, "待办"),
+        (AITaskStatus.Doing, "进行中"),
+        (AITaskStatus.WaitingForHuman, "待人工"),
+        (AITaskStatus.Done, "已完成"),
+        (AITaskStatus.Failed, "失败"),
+    ];
+
+    private readonly ITaskStore _tasks;
+    private readonly int _appId;
+    private readonly KanBanController<AITask> _controller = new();
+    private readonly Dictionary<AITaskStatus, KanBanColumn<AITask>> _columnsByStatus = [];
+    private readonly Dictionary<KanBanColumn<AITask>, AITaskStatus> _statusByColumn = [];
+    private readonly Dictionary<Guid, AITask> _snapshot = [];
+    private readonly SynchronizationContext? _uiContext = SynchronizationContext.Current;
+    private readonly Dictionary<(Guid, AITaskStatus), DateTime> _blockNotified = [];
+
+    public TaskKanBanView(ITaskStore tasks, int appId)
+    {
+        _tasks = tasks;
+        _appId = appId;
+
+        foreach (var (status, title) in ColumnDefs)
+        {
+            var column = new KanBanColumn<AITask>(title);
+            _columnsByStatus[status] = column;
+            _statusByColumn[column] = status;
+            _controller.Columns.Add(column);
+        }
+        _controller.OnAllowDrag = t => t.Status != AITaskStatus.Done;
+        _controller.OnAllowDrop = CanDrop;
+        _controller.CardMoved += OnCardMoved;
+        _tasks.Changed += OnTaskChanged;
+
+        Child = new Container
+        {
+            Padding = EdgeInsets.All(10),
+            FillColor = new Color(0xFFEEEEEE),
+            Child = new KanBanView<AITask>(_controller, BuildCard),
+        };
+        _ = ReloadAsync();
+    }
+
+    /// <summary>宿主移除本视图前调用：退订存储事件</summary>
+    public void Detach() => _tasks.Changed -= OnTaskChanged;
+
+    private void OnTaskChanged(AITask task)
+    {
+        if (task.AppId != _appId)
+            return;
+        (_uiContext ?? SynchronizationContext.Current)?.Post(
+            _ => _ = ReloadAsync(), null);
+    }
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            var all = await _tasks.QueryAsync(null, _appId).ConfigureAwait(false);
+            foreach (var (status, _) in ColumnDefs)
+            {
+                var column = _columnsByStatus[status];
+                column.Cards.Clear();
+                foreach (var task in all.Where(t => t.Status == status).OrderBy(t => t.CreatedAt))
+                    column.Cards.Add(task);
+            }
+            _snapshot.Clear();
+            foreach (var task in all)
+                _snapshot[task.Id] = task;
+
+            (_uiContext ?? SynchronizationContext.Current)?.Post(_ => _controller.Refresh(), null);
+        }
+        catch (Exception e)
+        {
+            TraceLog("看板刷新失败：" + e.Message);
+        }
+    }
+
+    private static void TraceLog(string message) => System.Diagnostics.Trace.TraceWarning(message);
+
+    #region ====拖拽白名单====
+
+    private static bool IsAllowedTransition(AITaskStatus from, AITaskStatus to) => (from, to) switch
+    {
+        (AITaskStatus.Todo, AITaskStatus.Doing) => true,
+        (AITaskStatus.Doing, AITaskStatus.Todo) => true,
+        (AITaskStatus.WaitingForHuman, AITaskStatus.Doing) => true,
+        (AITaskStatus.WaitingForHuman, AITaskStatus.Todo) => true,
+        (AITaskStatus.Failed, AITaskStatus.Doing) => true,
+        (AITaskStatus.Failed, AITaskStatus.Todo) => true,
+        _ => false,
+    };
+
+    private bool CanDrop(KanBanColumn<AITask> targetColumn, AITask task, DragEvent dragEvent)
+    {
+        var from = task.Status;
+        var to = _statusByColumn[targetColumn];
+        if (from == to)
+            return true; //同列重排允许放置，CardMoved里统一Reload还原(v1不持久化列内顺序)
+        if (!IsAllowedTransition(from, to))
+            return false;
+        if (from == AITaskStatus.Todo && to == AITaskStatus.Doing && !DependenciesSatisfied(task, out var missing))
+        {
+            NotifyBlocked(task, missing);
+            return false;
+        }
+        return true;
+    }
+
+    /// <summary>DependsOn全Done方可派工；已删除前序视为满足(基于本列快照的同步判定)</summary>
+    private bool DependenciesSatisfied(AITask task, out List<string> missing)
+    {
+        missing = [];
+        foreach (var dep in task.DependsOn)
+        {
+            if (_snapshot.TryGetValue(dep, out var pre) && pre.Status != AITaskStatus.Done)
+                missing.Add(pre.Title);
+        }
+        return missing.Count == 0;
+    }
+
+    private void NotifyBlocked(AITask task, List<string> missing)
+    {
+        var key = (task.Id, AITaskStatus.Doing);
+        var now = DateTime.Now;
+        if (_blockNotified.TryGetValue(key, out var last) && (now - last).TotalSeconds < 2)
+            return; //拖拽悬停会反复触发OnAllowDrop，同目标2秒内只提示一次
+        _blockNotified[key] = now;
+        Notification.Info($"前序未完成，暂不可派工：{string.Join("、", missing)}");
+    }
+
+    private void OnCardMoved(KanBanColumn<AITask> sourceColumn, int sourceIndex,
+        KanBanColumn<AITask> targetColumn, int targetIndex)
+    {
+        var from = _statusByColumn[sourceColumn];
+        var to = _statusByColumn[targetColumn];
+        if (from == to)
+        {
+            _ = ReloadAsync(); //还原列内顺序
+            return;
+        }
+        var task = targetColumn.Cards[targetIndex];
+        _ = ApplyTransitionAsync(task, from, to);
+    }
+
+    private async Task ApplyTransitionAsync(AITask task, AITaskStatus from, AITaskStatus to)
+    {
+        try
+        {
+            switch (from, to)
+            {
+                case (AITaskStatus.Todo, AITaskStatus.Doing):
+                    task.Status = AITaskStatus.Doing;
+                    break;
+                case (AITaskStatus.Doing, AITaskStatus.Todo):
+                    task.Status = AITaskStatus.Todo; //取消本轮由Runner经Changed完成，Attempt保留
+                    break;
+                case (AITaskStatus.WaitingForHuman, AITaskStatus.Doing):
+                    await ResumeViaDialogAsync(task);
+                    return; //对话框内部落库
+                case (AITaskStatus.WaitingForHuman, AITaskStatus.Todo):
+                    task.Status = AITaskStatus.Todo;
+                    task.Question = null;
+                    task.Reason = null;
+                    task.PendingAnswer = null;
+                    break;
+                case (AITaskStatus.Failed, AITaskStatus.Doing):
+                case (AITaskStatus.Failed, AITaskStatus.Todo):
+                    task.Attempt = 0; //重试新一轮：Plan保留，续跑自首个非Done步骤
+                    task.Status = to;
+                    break;
+                default:
+                    _ = ReloadAsync();
+                    return;
+            }
+            await _tasks.UpsertAsync(task);
+        }
+        catch (Exception e)
+        {
+            TraceLog($"卡状态回写失败({task.Id})：{e.Message}");
+            _ = ReloadAsync(); //存储是唯一真相，失败即还原视图
+        }
+    }
+
+    /// <summary>待人工恢复：弹回答对话框(Choice必填；Review/Recovery可空=通过/重试意向)</summary>
+    private async Task ResumeViaDialogAsync(AITask task)
+    {
+        _resumeTargetTask = task; //供ConfirmResume落库取回
+        var reason = task.Reason ?? WaitReason.Choice;
+        var editorController = new MarkdownEditorController();
+        var editor = new MarkdownEditor(editorController, FormatQuestionContext(task, reason));
+
+        var result = await Dialog.ShowAsync("处置待人工",
+            _ => new Column
+            {
+                Children =
+                [
+                    new Container
+                    {
+                        Padding = EdgeInsets.Only(0, 0, 0, 8),
+                        Child = new Text($"原因：{Cn(reason)}。请在下方回答(Choice必填；Review/Recovery留空表示通过/重试)后确认。")
+                        {
+                            FontSize = 12f, TextColor = Colors.Gray
+                        },
+                    },
+                    new Expanded(new Container
+                    {
+                        Child = editor,
+                    }),
+                ],
+            },
+            dlg => new Row(VerticalAlignment.Middle, 10)
+            {
+                Children =
+                {
+                    new Expanded(),
+                    new Button("搁置(拖回待办可再点)") { OnTap = _ => dlg.Close(DialogResult.Cancel) },
+                    new Button("确认恢复") { OnTap = _ => ConfirmResume(dlg, editor, reason) },
+                },
+            },
+            new Size(560, 420));
+
+        if (result != DialogResult.OK)
+            _ = ReloadAsync(); //取消：还原拖拽
+    }
+
+    private void ConfirmResume(Dialog dlg, MarkdownEditor editor, WaitReason reason)
+    {
+        var text = editor.Markdown;
+        var body = text;
+        //剥离问题上下文前言，仅保留人工输入部分
+        var cut = body.IndexOf("\n## ", StringComparison.Ordinal);
+        if (cut >= 0)
+            body = body[(cut + 1)..].Trim();
+
+        if (reason == WaitReason.Choice && string.IsNullOrWhiteSpace(body))
+        {
+            Notification.Error("待选择(Choice)必须填写回答");
+            return;
+        }
+        dlg.Close(DialogResult.OK);
+        _ = ApplyResumeAsync(reason, body);
+    }
+
+    private AITask? _resumeTargetTask; //打开对话框前记录目标卡，ConfirmResume落库时取回
+
+    private async Task ApplyResumeAsync(WaitReason reason, string body)
+    {
+        var task = _resumeTargetTask;
+        if (task is null)
+            return;
+        _resumeTargetTask = null;
+
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            //空回答：重新派工(自首个非Done步骤)，清Attempt与待人工字段
+            task.PendingAnswer = null;
+            task.Question = null;
+            task.Reason = null;
+            task.Attempt = 0;
+        }
+        else
+        {
+            task.PendingAnswer = body;
+        }
+        task.Status = AITaskStatus.Doing;
+        await _tasks.UpsertAsync(task);
+    }
+
+    private static string FormatQuestionContext(AITask task, WaitReason reason) =>
+        "## 任务：" + task.Title + "\n\n## 待人工问题(" + Cn(reason) + ")\n\n" +
+        (task.Question ?? "(无问题文本)") + "\n\n## 人工回答\n\n";
+
+    #endregion
+
+    #region ====卡片渲染====
+
+    private Widget BuildCard(AITask task)
+    {
+        var column = new Column(HorizontalAlignment.Left, 4);
+
+        var head = new Row(VerticalAlignment.Middle, 6);
+        head.Children.Add(new Text(task.Tag == AITaskTag.Feature ? "功能" : "修复")
+        {
+            FontSize = 11f,
+            TextColor = task.Tag == AITaskTag.Feature ? new Color(0xFF1565C0) : new Color(0xFFB26A00),
+        });
+        head.Children.Add(new Expanded(new Text(task.Title) { FontSize = 13f, MaxLines = 2 }));
+        column.Children.Add(head);
+
+        var progress = PlanProgress(task);
+        var meta = new StringBuilder();
+        if (progress.Length > 0)
+            meta.Append(progress).Append("  ");
+        meta.Append("尝试 ").Append(task.Attempt).Append("/").Append(task.MaxAttempt);
+        column.Children.Add(new Text(meta.ToString()) { FontSize = 11f, TextColor = Colors.Gray });
+
+        if (!string.IsNullOrWhiteSpace(task.Description))
+            column.Children.Add(new Text(task.Description!) { FontSize = 11f, TextColor = Colors.Gray, MaxLines = 2 });
+
+        if (task.Status == AITaskStatus.WaitingForHuman)
+        {
+            var reasonLine = "待处置·" + Cn(task.Reason ?? WaitReason.Choice);
+            if (!string.IsNullOrWhiteSpace(task.Question))
+                reasonLine += "：" + task.Question;
+            column.Children.Add(new Text(reasonLine) { FontSize = 11f, TextColor = new Color(0xFFB26A00), MaxLines = 3 });
+        }
+        else if (task.Status is AITaskStatus.Done or AITaskStatus.Failed && !string.IsNullOrWhiteSpace(task.Result))
+        {
+            column.Children.Add(new Text(task.Result!) { FontSize = 11f, TextColor = Colors.Gray, MaxLines = 2 });
+        }
+
+        if (task.Status == AITaskStatus.Todo && !DependenciesSatisfied(task, out var missing))
+            column.Children.Add(new Text("待前序：" + string.Join("、", missing)) { FontSize = 11f, TextColor = new Color(0xFF8E24AA), MaxLines = 2 });
+
+        var footer = new Row(VerticalAlignment.Middle, 6);
+        footer.Children.Add(new Expanded());
+        footer.Children.Add(new Button("详情") { FontSize = 11f, OnTap = _ => ShowDetails(task) });
+        column.Children.Add(footer);
+        return column;
+    }
+
+    private static string PlanProgress(AITask task)
+    {
+        if (task.Plan is not { Count: > 0 } plan)
+            return string.Empty;
+        var done = plan.Count(s => s.Status == AITaskStatus.Done);
+        return $"进度 {done}/{plan.Count}";
+    }
+
+    private static string Cn(AITaskStatus status) => status switch
+    {
+        AITaskStatus.Todo => "待办",
+        AITaskStatus.Doing => "进行中",
+        AITaskStatus.WaitingForHuman => "待人工",
+        AITaskStatus.Done => "已完成",
+        _ => "失败",
+    };
+
+    private static string Cn(WaitReason reason) => reason switch
+    {
+        WaitReason.Review => "待审核",
+        WaitReason.Choice => "待选择",
+        _ => "异常待恢复",
+    };
+
+    #endregion
+
+    #region ====详情对话框====
+
+    private void ShowDetails(AITask task)
+    {
+        var editorController = new MarkdownEditorController();
+        var editor = new MarkdownEditor(editorController, FormatDetails(task));
+        var canDelete = task.Status is AITaskStatus.Todo or AITaskStatus.Done or AITaskStatus.Failed;
+
+        var dlg = Dialog.Show("任务详情",
+            _ => new Container
+            {
+                Padding = EdgeInsets.All(10),
+                Child = editor,
+            },
+            d => new Row(VerticalAlignment.Middle, 10)
+            {
+                Children =
+                {
+                    new Expanded(),
+                    new Button("删除") { Enabled = canDelete, OnTap = _ => DeleteTask(d, task) },
+                    new Button("关闭") { OnTap = _ => d.Close(DialogResult.Cancel) },
+                },
+            },
+            new Size(600, 480));
+        _ = dlg;
+    }
+
+    private async void DeleteTask(Dialog dlg, AITask task)
+    {
+        dlg.Close(DialogResult.Cancel);
+        var result = await Dialog.ShowConfirmAsync("删除任务", $"确定删除「{task.Title}」？其将作为其他任务前序时按已满足处理。");
+        if (result != DialogResult.OK)
+            return;
+        if (task.Status is AITaskStatus.Doing or AITaskStatus.WaitingForHuman)
+        {
+            Notification.Error("执行中/待人工卡不可删除：请先拖回待办");
+            _ = ReloadAsync();
+            return;
+        }
+        await _tasks.DeleteAsync(task.Id);
+    }
+
+    private string FormatDetails(AITask task)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("# " + task.Title);
+        sb.AppendLine();
+        sb.AppendLine($"- 标签：{Cn(task.Tag)}  状态：{Cn(task.Status)}  尝试：{task.Attempt}/{task.MaxAttempt}");
+        sb.AppendLine($"- 创建：{task.CreatedAt:yyyy-MM-dd HH:mm}  更新：{task.UpdatedAt:yyyy-MM-dd HH:mm}");
+        if (!string.IsNullOrWhiteSpace(task.SessionId))
+            sb.AppendLine("- 主会话：" + task.SessionId);
+        sb.AppendLine();
+        sb.AppendLine("## 设计文档");
+        sb.AppendLine();
+        sb.AppendLine(string.IsNullOrWhiteSpace(task.Description) ? "(空)" : task.Description);
+        sb.AppendLine();
+        sb.AppendLine("## 执行计划");
+        sb.AppendLine();
+        if (task.Plan is not { Count: > 0 })
+            sb.AppendLine("(未规划)");
+        else
+            foreach (var step in task.Plan)
+                sb.AppendLine($"- 步骤{step.Index + 1}｜{step.TargetType}｜{string.Join(", ", step.TargetModels)}｜" +
+                              $"{(step.IsNew ? "新建" : "修改")}｜{Cn(step.Status)}｜{step.DesignPoints}");
+        sb.AppendLine();
+        if (!string.IsNullOrWhiteSpace(task.Question))
+            sb.AppendLine("## 待人工问题(" + Cn(task.Reason ?? WaitReason.Choice) + ")").AppendLine().AppendLine(task.Question).AppendLine();
+        if (!string.IsNullOrWhiteSpace(task.PendingAnswer))
+            sb.AppendLine("## 待消费回答").AppendLine().AppendLine(task.PendingAnswer).AppendLine();
+        sb.AppendLine("## 触达模型");
+        sb.AppendLine();
+        if (task.TouchedModels is not { Count: > 0 })
+            sb.AppendLine("(无)");
+        else
+            foreach (var id in task.TouchedModels)
+                sb.AppendLine("- " + id);
+        sb.AppendLine();
+        sb.AppendLine("## 结果");
+        sb.AppendLine();
+        sb.AppendLine(string.IsNullOrWhiteSpace(task.Result) ? "(无)" : task.Result);
+        if (task.DependsOn.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine("## 前序任务");
+            foreach (var dep in task.DependsOn)
+            {
+                var state = _snapshot.TryGetValue(dep, out var pre) ? pre.Title + "·" + Cn(pre.Status) : "(已删除，视为满足)";
+                sb.AppendLine("- " + state);
+            }
+        }
+        return sb.ToString();
+    }
+
+    private static string Cn(AITaskTag tag) => tag == AITaskTag.Feature ? "功能需求" : "Bug修复";
+
+    #endregion
+}

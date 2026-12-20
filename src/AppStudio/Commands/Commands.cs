@@ -1,4 +1,5 @@
 using PixUI;
+using AppBoxDesign.AI;
 
 namespace AppBoxDesign;
 
@@ -36,6 +37,7 @@ internal sealed class Commands
         ImportCommand = new ImportCommand(designContext);
         UsagesCommand = new FindUsagesCommand(designContext);
         DependencyCommand = new DependencyCommand(designContext);
+        AIDesignerCommand = new AIDesignerCommand(designContext);
         NotImplCommand = () => Notification.Error("暂未实现");
     }
 
@@ -58,5 +60,6 @@ internal sealed class Commands
     public readonly ImportCommand ImportCommand;
     public readonly FindUsagesCommand UsagesCommand;
     public readonly DependencyCommand DependencyCommand;
+    public readonly AIDesignerCommand AIDesignerCommand;
     public readonly Action NotImplCommand;
 }

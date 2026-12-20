@@ -13,6 +13,8 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\ext\PixUI\src\PixUI.AIChatBox\PixUI.AIChatBox.csproj" />
+        <ProjectReference Include="..\..\ext\PixUI\src\PixUI.KanBan\PixUI.KanBan.csproj" />
+        <ProjectReference Include="..\..\ext\PixUI\src\PixUI.MarkdownEditor\PixUI.MarkdownEditor.csproj" />
         <ProjectReference Include="..\..\ext\PixUI\src\PixUI.ChainExtensions\PixUI.ChainExtensions.csproj" />
         <ProjectReference Include="..\..\ext\PixUI\src\PixUI.CodeEditor.Roslyn\PixUI.CodeEditor.Roslyn.csproj" />
         <ProjectReference Include="..\..\ext\PixUI\src\PixUI.CodeEditor.Text\PixUI.CodeEditor.Text.csproj" />
@@ -92,10 +94,6 @@
         <PackageReference Include="System.Composition.TypedParts" Version="10.0.13" />
         <PackageReference Include="System.Configuration.ConfigurationManager" Version="10.0.13" />
         <PackageReference Include="System.IO.Pipelines" Version="9.0.9" />
-    </ItemGroup>
-
-    <ItemGroup>
-      <Folder Include="AI\View\" />
     </ItemGroup>
 
     <ItemGroup>

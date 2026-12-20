@@ -73,5 +73,5 @@ internal sealed class PMTools(ITaskStore tasks, Func<int?> currentAppProvider)
         await tasks.GetAsync(id, ct).ConfigureAwait(false);
 
     private int RequireAppId() => currentAppProvider()
-        ?? throw new InvalidOperationException("当前无激活应用：会话须发生在已打开应用设计页签的AI设计面板中");
+        ?? throw new InvalidOperationException("当前无激活应用：请在AI Designer顶部工具栏选择应用，或打开该应用的模型设计器");
 }
