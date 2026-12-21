@@ -1,4 +1,5 @@
 using System.Text;
+using AppBoxCore;
 using PixUI;
 using PixUI.KanBan;
 using PixUI.Markdown;
@@ -25,6 +26,7 @@ internal sealed class TaskKanBanView : View
 
     private readonly ITaskStore _tasks;
     private readonly int _appId;
+    private readonly DesignContext _designContext;
     private readonly KanBanController<AITask> _controller = new();
     private readonly Dictionary<AITaskStatus, KanBanColumn<AITask>> _columnsByStatus = [];
     private readonly Dictionary<KanBanColumn<AITask>, AITaskStatus> _statusByColumn = [];
@@ -32,10 +34,11 @@ internal sealed class TaskKanBanView : View
     private readonly SynchronizationContext? _uiContext = SynchronizationContext.Current;
     private readonly Dictionary<(Guid, AITaskStatus), DateTime> _blockNotified = [];
 
-    public TaskKanBanView(ITaskStore tasks, int appId)
+    public TaskKanBanView(ITaskStore tasks, int appId, DesignContext designContext)
     {
         _tasks = tasks;
         _appId = appId;
+        _designContext = designContext;
 
         foreach (var (status, title) in ColumnDefs)
         {
@@ -445,7 +448,7 @@ internal sealed class TaskKanBanView : View
             sb.AppendLine("(无)");
         else
             foreach (var id in task.TouchedModels)
-                sb.AppendLine("- " + id);
+                sb.AppendLine("- " + FormatModelRef(id));
         sb.AppendLine();
         sb.AppendLine("## 结果");
         sb.AppendLine();
@@ -462,6 +465,13 @@ internal sealed class TaskKanBanView : View
         }
 
         return sb.ToString();
+    }
+
+    /// <summary>触达模型以"名称(ID)"呈现——裸ModelId为编码长整数不可读；模型已删除(设计树解析不到)时兜底"ID(模型已删除)"</summary>
+    private string FormatModelRef(ModelId id)
+    {
+        var name = _designContext.DesignTree.FindModelNode(id)?.Model.Name;
+        return name is null ? $"{id.Value}(模型已删除)" : $"{name}({id.Value})";
     }
 
     private static string Cn(AITaskTag tag) => tag == AITaskTag.Feature ? "功能需求" : "Bug修复";

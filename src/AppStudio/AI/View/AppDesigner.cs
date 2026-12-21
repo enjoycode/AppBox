@@ -67,7 +67,7 @@ internal sealed class AppDesigner : View, IDesigner
             return;
         }
 
-        _kanban = new TaskKanBanView(AIRuntime.Tasks!, appId.Value);
+        _kanban = new TaskKanBanView(AIRuntime.Tasks!, appId.Value, _designContext);
         _chat = new AIChatView(appId.Value);
         _body.Children.Add(new Expanded(_kanban));
         _body.Children.Add(new Container
