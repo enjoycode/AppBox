@@ -244,7 +244,7 @@ internal sealed class TaskWorkflow(
             if (round == RepairRounds - 1)
                 break;
 
-            Report(task, $"步骤{step.Index + 1}诊断{problems.Length}条，回喂修复(第{round + 1}轮)");
+            Report(task, $"步骤{step.Index + 1}阻塞诊断{problems.Length}条，回喂修复(第{round + 1}轮)");
             await agent.RunAsync(
                 "本步骤存在以下校验诊断，请在同一会话内修复(整体写回纪律)：\n" + string.Join("\n", problems),
                 session, cancellationToken: ct).ConfigureAwait(false);
@@ -271,8 +271,9 @@ internal sealed class TaskWorkflow(
             }
 
             var problems = await GetProblems.Execute(ctx, node);
-            foreach (var p in problems)
-                list.Add($"{name}: {(p.IsError ? "ERROR" : "WARN")} {p.Message} @ {p.Position}");
+            //门槛只认阻塞项：ERROR与MODEL_NOT_FOUND；WARN(生成代码冗余等产物)不阻塞步骤完成，专家经get_model_problems工具结果仍可见
+            foreach (var p in problems.Where(p => p.IsError))
+                list.Add($"{name}: ERROR {p.Message} @ {p.Position}");
         }
 
         return [.. list];
