@@ -44,6 +44,7 @@ internal sealed class TaskKanBanView : View
             _statusByColumn[column] = status;
             _controller.Columns.Add(column);
         }
+
         _controller.OnAllowDrag = t => t.Status != AITaskStatus.Done;
         _controller.OnAllowDrop = CanDrop;
         _controller.CardMoved += OnCardMoved;
@@ -81,6 +82,7 @@ internal sealed class TaskKanBanView : View
                 foreach (var task in all.Where(t => t.Status == status).OrderBy(t => t.CreatedAt))
                     column.Cards.Add(task);
             }
+
             _snapshot.Clear();
             foreach (var task in all)
                 _snapshot[task.Id] = task;
@@ -111,6 +113,7 @@ internal sealed class TaskKanBanView : View
             NotifyBlocked(task, missing);
             return false;
         }
+
         return true;
     }
 
@@ -134,6 +137,7 @@ internal sealed class TaskKanBanView : View
             _ = ReloadAsync(); //还原列内顺序
             return;
         }
+
         var task = targetColumn.Cards[targetIndex];
         _ = ApplyTransitionAsync(task, from, to);
     }
@@ -168,6 +172,7 @@ internal sealed class TaskKanBanView : View
                     _ = ReloadAsync();
                     return;
             }
+
             await _tasks.UpsertAsync(task);
         }
         catch (Exception e)
@@ -233,6 +238,7 @@ internal sealed class TaskKanBanView : View
             Notification.Error("待选择(Choice)必须填写回答");
             return;
         }
+
         dlg.Close(DialogResult.OK);
         _ = ApplyResumeAsync(reason, body);
     }
@@ -258,6 +264,7 @@ internal sealed class TaskKanBanView : View
         {
             task.PendingAnswer = body;
         }
+
         task.Status = AITaskStatus.Doing;
         await _tasks.UpsertAsync(task);
     }
@@ -298,7 +305,8 @@ internal sealed class TaskKanBanView : View
             var reasonLine = "待处置·" + Cn(task.Reason ?? WaitReason.Choice);
             if (!string.IsNullOrWhiteSpace(task.Question))
                 reasonLine += "：" + task.Question;
-            column.Children.Add(new Text(reasonLine) { FontSize = 11f, TextColor = new Color(0xFFB26A00), MaxLines = 3 });
+            column.Children.Add(
+                new Text(reasonLine) { FontSize = 11f, TextColor = new Color(0xFFB26A00), MaxLines = 3 });
         }
         else if (task.Status is AITaskStatus.Done or AITaskStatus.Failed && !string.IsNullOrWhiteSpace(task.Result))
         {
@@ -307,7 +315,8 @@ internal sealed class TaskKanBanView : View
 
         if (task.Status == AITaskStatus.Todo &&
             !TaskTransitions.DependenciesSatisfied(task, _snapshot, out var missing))
-            column.Children.Add(new Text("待前序：" + string.Join("、", missing)) { FontSize = 11f, TextColor = new Color(0xFF8E24AA), MaxLines = 2 });
+            column.Children.Add(new Text("待前序：" + string.Join("、", missing))
+                { FontSize = 11f, TextColor = new Color(0xFF8E24AA), MaxLines = 2 });
 
         var footer = new Row(VerticalAlignment.Middle, 6);
         footer.Children.Add(new Expanded());
@@ -350,23 +359,27 @@ internal sealed class TaskKanBanView : View
         var editor = new MarkdownEditor(editorController, FormatDetails(task));
         var canDelete = TaskTransitions.CanDelete(task);
 
-        var dlg = Dialog.Show("任务详情",
+        Dialog.Show("任务详情",
             _ => new Container
             {
                 Padding = EdgeInsets.All(10),
                 Child = editor,
             },
-            d => new Row(VerticalAlignment.Middle, 10)
+            d => new Container()
             {
-                Children =
+                Height = Button.DefaultHeight + 10 + 10,
+                Padding = EdgeInsets.All(10),
+                Child = new Row(VerticalAlignment.Middle, 10)
                 {
-                    new Expanded(),
-                    new Button("删除") { Enabled = canDelete, OnTap = _ => DeleteTask(d, task) },
-                    new Button("关闭") { OnTap = _ => d.Close(DialogResult.Cancel) },
-                },
+                    Children =
+                    {
+                        new Expanded(),
+                        new Button("删除") { Enabled = canDelete, OnTap = _ => DeleteTask(d, task) },
+                        new Button("关闭") { OnTap = _ => d.Close(DialogResult.Cancel) },
+                    },
+                }
             },
-            new Size(600, 480));
-        _ = dlg;
+            new Size(660, 520));
     }
 
     private async void DeleteTask(Dialog dlg, AITask task)
@@ -381,6 +394,7 @@ internal sealed class TaskKanBanView : View
             _ = ReloadAsync();
             return;
         }
+
         await _tasks.DeleteAsync(task.Id);
     }
 
@@ -408,7 +422,8 @@ internal sealed class TaskKanBanView : View
                               $"{(step.IsNew ? "新建" : "修改")}｜{Cn(step.Status)}｜{step.DesignPoints}");
         sb.AppendLine();
         if (!string.IsNullOrWhiteSpace(task.Question))
-            sb.AppendLine("## 待人工问题(" + Cn(task.Reason ?? WaitReason.Choice) + ")").AppendLine().AppendLine(task.Question).AppendLine();
+            sb.AppendLine("## 待人工问题(" + Cn(task.Reason ?? WaitReason.Choice) + ")").AppendLine()
+                .AppendLine(task.Question).AppendLine();
         if (!string.IsNullOrWhiteSpace(task.PendingAnswer))
             sb.AppendLine("## 待消费回答").AppendLine().AppendLine(task.PendingAnswer).AppendLine();
         sb.AppendLine("## 触达模型");
@@ -432,6 +447,7 @@ internal sealed class TaskKanBanView : View
                 sb.AppendLine("- " + state);
             }
         }
+
         return sb.ToString();
     }
 

@@ -49,10 +49,11 @@ internal sealed class SettingsPad : View
         var isDefault = string.Equals(Providers.DefaultName, config.Name, StringComparison.OrdinalIgnoreCase);
 
         var info = new Column(HorizontalAlignment.Left, 2);
-        info.Children.Add(new Text(isDefault ? $"{config.Name}（默认） · {config.Model}" : $"{config.Name} · {config.Model}")
-        {
-            FontSize = 13f
-        });
+        info.Children.Add(
+            new Text(isDefault ? $"{config.Name}（默认） · {config.Model}" : $"{config.Name} · {config.Model}")
+            {
+                FontSize = 13f
+            });
         info.Children.Add(new Text(config.Url) { FontSize = 11f, TextColor = Colors.Gray, MaxLines = 1 });
 
         var actions = new Row(VerticalAlignment.Middle, 8);
@@ -82,8 +83,10 @@ internal sealed class SettingsPad : View
                 var target = provider.Name;
                 button.OnTap = _ => Run(() => Providers.Bind(captured, target));
             }
+
             row.Children.Add(button);
         }
+
         return row;
     }
 
@@ -117,19 +120,25 @@ internal sealed class SettingsPad : View
                     },
                 },
             },
-            dlg => new Row(VerticalAlignment.Middle, 10)
+            dlg => new Container()
             {
-                Children =
+                Height = Button.DefaultHeight + 10 + 10,
+                Padding = EdgeInsets.All(10),
+                Child = new Row(VerticalAlignment.Middle, 10)
                 {
-                    new Expanded(),
-                    new Button("取消") { OnTap = _ => dlg.Close(DialogResult.Cancel) },
-                    new Button("保存") { OnTap = _ => SaveEditor(dlg, name, url, apiKey, model) },
-                },
+                    Children =
+                    {
+                        new Expanded(),
+                        new Button("取消") { OnTap = _ => dlg.Close(DialogResult.Cancel) },
+                        new Button("保存") { OnTap = _ => SaveEditor(dlg, name, url, apiKey, model) },
+                    },
+                }
             },
             new Size(340, 300));
     }
 
-    private void SaveEditor(Dialog dlg, State<string> name, State<string> url, State<string> apiKey, State<string> model)
+    private void SaveEditor(Dialog dlg, State<string> name, State<string> url, State<string> apiKey,
+        State<string> model)
     {
         if (string.IsNullOrWhiteSpace(name.Value) || string.IsNullOrWhiteSpace(url.Value) ||
             string.IsNullOrWhiteSpace(model.Value))
@@ -137,6 +146,7 @@ internal sealed class SettingsPad : View
             Notification.Error("名称/URL/模型不能为空");
             return;
         }
+
         Run(() => Providers.Register(new LlmProviderConfig
         {
             Name = name.Value.Trim(),
