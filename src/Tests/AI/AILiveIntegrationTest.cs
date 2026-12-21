@@ -51,11 +51,13 @@ internal sealed class AILiveIntegrationTest
             Assert.Ignore("未配置APPBOX_AI_URL/APPBOX_AI_MODEL，跳过真LLM用例");
             return;
         }
+
         if (!IsPostgresReachable())
         {
             Assert.Ignore("本机PostgreSQL(127.0.0.1:5432)不可达，跳过真LLM用例");
             return;
         }
+
         try
         {
             _context = await DesignHelper.MockDesignContext();
@@ -70,12 +72,13 @@ internal sealed class AILiveIntegrationTest
         _designStore = new DesignStore(_context);
         _context.InitServices(_designStore, new PermissiveCheckoutService(), new InMemoryStagedService(),
             new MockMetaStoreService(), new MockPublishService());
-        _appId = _context.GetApplications().FirstOrDefault()?.Id ?? -1;
+        _appId = _context.GetApplications().FirstOrDefault(a => a.Name == "demo")?.Id ?? -1;
         if (_appId < 0)
         {
             Assert.Ignore("元数据库无可用应用，跳过");
             return;
         }
+
         _designStore.ActiveAppId.Value = _appId;
 
         _dir = Path.Combine(Path.GetTempPath(), "AppBoxAILive-" + Guid.NewGuid().ToString("N"));
@@ -110,9 +113,14 @@ internal sealed class AILiveIntegrationTest
         {
             //落盘桩为no-op，释放Roslyn失败不影响用例结论
         }
+
         if (_dir.Length > 0 && !_keepDir)
         {
-            try { Directory.Delete(_dir, true); } catch (IOException) { }
+            try
+            {
+                Directory.Delete(_dir, true);
+            }
+            catch (IOException) { }
         }
         else if (_keepDir)
         {
@@ -134,12 +142,16 @@ internal sealed class AILiveIntegrationTest
     }
 
     private AITask NewTask(string description, AITaskTag tag = AITaskTag.Feature) =>
-        new() { Title = "L1-" + tag + "-" + Guid.NewGuid().ToString("N")[..6], Description = description, Tag = tag, AppId = _appId };
+        new()
+        {
+            Title = "L1-" + tag + "-" + Guid.NewGuid().ToString("N")[..6], Description = description, Tag = tag,
+            AppId = _appId, Status = AITaskStatus.Doing //模拟看板派单：ExecuteAsync仅执行Doing任务
+        };
 
     #region ====用例1：PM建卡====
 
     [Test]
-    [Timeout(300_000)]
+    [CancelAfter(300_000)]
     public async Task PM_CreatesFeatureCard_FromRequirementChat()
     {
         var agent = ProjectManagerAgent.Agent;
@@ -162,7 +174,7 @@ internal sealed class AILiveIntegrationTest
     #region ====用例2/3：规划质量+订单全链路====
 
     [Test]
-    [Timeout(900_000)]
+    [CancelAfter(900_000)]
     public async Task OrderCard_FullChain_PlanQualityAndModelsCreated()
     {
         var task = NewTask(OrderDesign);
@@ -175,7 +187,8 @@ internal sealed class AILiveIntegrationTest
             Assert.That(task.Plan, Is.Not.Null & Has.Count.GreaterThanOrEqualTo(2));
             Assert.That(task.Plan!.All(s => s.Status == AITaskStatus.Done), Is.True);
             //域纪律：全部步骤在v1编辑域内
-            Assert.That(task.Plan.All(s => s.TargetType is ModelType.Enum or ModelType.Entity or ModelType.Service), Is.True);
+            Assert.That(task.Plan.All(s => s.TargetType is ModelType.Enum or ModelType.Entity or ModelType.Service),
+                Is.True);
             //拓扑：Enum先于Entity先于Service(rank非降由管道校验保证，这里复核实际产物)
             var ranks = task.Plan.Select(s => TypeRank(s.TargetType)).ToList();
             for (var i = 1; i < ranks.Count; i++)
@@ -203,14 +216,15 @@ internal sealed class AILiveIntegrationTest
 
     private bool FindModelName(ModelType type, string name) =>
         _context.DesignTree.FindModelRootNode(_appId, type)?
-            .GetAllModelNodes().Any(n => string.Equals(n.Model.Name, name, StringComparison.OrdinalIgnoreCase)) ?? false;
+            .GetAllModelNodes().Any(n => string.Equals(n.Model.Name, name, StringComparison.OrdinalIgnoreCase)) ??
+        false;
 
     #endregion
 
     #region ====用例4：待人工环====
 
     [Test]
-    [Timeout(600_000)]
+    [CancelAfter(600_000)]
     public async Task AskHuman_WaitingThenResume()
     {
         var task = NewTask(
@@ -224,6 +238,7 @@ internal sealed class AILiveIntegrationTest
             Assert.Warn("LLM未触发提问直接完成，用例降级通过(待人工链路仍需人工抽查)");
             return;
         }
+
         Assert.That(status, Is.EqualTo(AITaskStatus.WaitingForHuman));
         Assert.That(task.Reason, Is.EqualTo(WaitReason.Choice));
         Assert.That(task.Question, Is.Not.Empty);
@@ -232,7 +247,8 @@ internal sealed class AILiveIntegrationTest
         task.PendingAnswer = "上限取1";
         task.Status = AITaskStatus.Doing;
         await _tasks.UpsertAsync(task);
-        var resumed = await _workflow.ResumeAsync(task, task.PendingAnswer, TestContext.CurrentContext.CancellationToken);
+        var resumed =
+            await _workflow.ResumeAsync(task, task.PendingAnswer, TestContext.CurrentContext.CancellationToken);
         Assert.That(resumed, Is.EqualTo(AITaskStatus.Done));
         Assert.That(task.PendingAnswer, Is.Null);
     }
@@ -242,7 +258,7 @@ internal sealed class AILiveIntegrationTest
     #region ====用例5：失败重试====
 
     [Test]
-    [Timeout(600_000)]
+    [CancelAfter(600_000)]
     public async Task Failure_ThenRetryResumesFromFailedStep()
     {
         //构造必败设计：服务引用不存在实体Ghost(Roslyn诊断必报错，且服务专家被纪律约束不得自造实体)
@@ -309,7 +325,7 @@ internal sealed class AILiveIntegrationTest
     #region ====用例7：中断恢复====
 
     [Test]
-    [Timeout(900_000)]
+    [CancelAfter(900_000)]
     public async Task Interrupt_ThenResumeKeepsDoneSteps()
     {
         var task = NewTask(OrderDesign);
@@ -317,13 +333,19 @@ internal sealed class AILiveIntegrationTest
 
         using var cts = new CancellationTokenSource();
         var progressLog = new List<string>();
+
         void OnProgress(AITask t, string msg)
         {
-            lock (progressLog) { progressLog.Add(msg); }
+            lock (progressLog)
+            {
+                progressLog.Add(msg);
+            }
+
             //进入第二步(实体步)即中断，模拟切应用/关机
             if (msg.StartsWith("步骤2", StringComparison.Ordinal))
                 cts.Cancel();
         }
+
         _workflow.Progress += OnProgress;
         AITaskStatus first;
         try
@@ -334,6 +356,7 @@ internal sealed class AILiveIntegrationTest
         {
             _workflow.Progress -= OnProgress;
         }
+
         if (first != AITaskStatus.Doing)
         {
             //模型步数太少或首轮过快跑完，未及在步骤中途取消——降级放行(恢复语义由失败重试用例兜底)
@@ -341,7 +364,11 @@ internal sealed class AILiveIntegrationTest
             return;
         }
 
-        lock (progressLog) { progressLog.Clear(); }
+        lock (progressLog)
+        {
+            progressLog.Clear();
+        }
+
         var second = await _workflow.RunAsync(task, TestContext.CurrentContext.CancellationToken);
         var restartFrom = 0;
         lock (progressLog)
@@ -351,6 +378,7 @@ internal sealed class AILiveIntegrationTest
             if (s is { Length: > 2 } && char.IsAsciiDigit(s[2]))
                 restartFrom = (int)char.GetNumericValue(s[2]);
         }
+
         Assert.Multiple(() =>
         {
             Assert.That(second, Is.EqualTo(AITaskStatus.Done), task.Result ?? task.Question ?? "");
@@ -364,9 +392,11 @@ internal sealed class AILiveIntegrationTest
 
     private sealed class PermissiveCheckoutService : ICheckoutService
     {
-        public Task<Dictionary<string, CheckoutInfo>> LoadAllAsync() => Task.FromResult(new Dictionary<string, CheckoutInfo>());
+        public Task<Dictionary<string, CheckoutInfo>> LoadAllAsync() =>
+            Task.FromResult(new Dictionary<string, CheckoutInfo>());
 
-        public Task<CheckoutResult> CheckoutAsync(IList<CheckoutInfo> info) => Task.FromResult(new CheckoutResult(true));
+        public Task<CheckoutResult> CheckoutAsync(IList<CheckoutInfo> info) =>
+            Task.FromResult(new CheckoutResult(true));
     }
 
     private sealed class InMemoryStagedService : IStagedService

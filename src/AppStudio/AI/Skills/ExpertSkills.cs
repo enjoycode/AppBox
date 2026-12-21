@@ -33,10 +33,12 @@ internal static class DocOps
 }
 
 /// <summary>实体结构操作：create_entity/add_field/add_ref/add_set/find_relationships。互引实体须在本步批次内先建成后再接线</summary>
-internal sealed class EntityModelOpsSkill(DesignContext ctx) : AgentClassSkill<EntityModelOpsSkill>
+internal sealed class EntityModelOpsSkill(DesignContext ctx)
+    : AgentClassSkill<EntityModelOpsSkill>(SkillArguments.Lenient)
 {
     public override AgentSkillFrontmatter Frontmatter { get; } =
-        new("entity-model-ops", "AppBox实体结构操作脚本：create_entity/add_field/add_ref/add_set/find_relationships，写入即保存并再生代码文档；实体枚举字段所需枚举先用enum-model-ops创建。Use when creating or modifying EntityModel structure.");
+        new("entity-model-ops",
+            "AppBox实体结构操作脚本：create_entity/add_field/add_ref/add_set/find_relationships，写入即保存并再生代码文档；实体枚举字段所需枚举先用enum-model-ops创建。Use when creating or modifying EntityModel structure.");
 
     protected override string Instructions =>
         "顺序纪律：互引实体(如Order与OrderItem)先各自create_entity并加普通字段，再互相add_ref/add_set完成接线；" +
@@ -59,9 +61,11 @@ internal sealed class EntityModelOpsSkill(DesignContext ctx) : AgentClassSkill<E
     public async Task<string> AddField([Description("应用ID")] int appId,
         [Description("实体名")] string entityName,
         [Description("成员名")] string memberName,
-        [Description("字段类型(EntityFieldType枚举名)")] string fieldType,
+        [Description("字段类型(EntityFieldType枚举名)")]
+        string fieldType,
         [Description("是否可空")] bool allowNull,
-        [Description("枚举模型名(fieldType为Enum时必填，须已创建)")] string? enumModelName = null,
+        [Description("枚举模型名(fieldType为Enum时必填，须已创建)")]
+        string? enumModelName = null,
         [Description("默认值，非空字段必填，可省")] string? defaultValue = null)
     {
         var node = await ModelLookup.EnsureCheckedOut(ctx, appId, ModelType.Entity, entityName);
@@ -76,13 +80,15 @@ internal sealed class EntityModelOpsSkill(DesignContext ctx) : AgentClassSkill<E
                            ?? throw new Exception("枚举模型不存在: " + enumModelName);
             enumModelId = enumNode.Model.Id;
         }
+
         var model = (EntityModel)node.Model;
         var field = NewEntityMember.NewEntityField(ctx, node, memberName, type, allowNull, enumModelId, defaultValue);
         model.AddMember(field);
         await node.SaveAsync(null);
         await ctx.UpdateModelDocumentAsync(node);
         AgentRunGates.RecordModel(model.Id);
-        return $"ADDED field {memberName}:{fieldType}{(enumModelName is null ? "" : "->" + enumModelName)} id={field.MemberId}";
+        return
+            $"ADDED field {memberName}:{fieldType}{(enumModelName is null ? "" : "->" + enumModelName)} id={field.MemberId}";
     }
 
     [AgentSkillScript("add_ref")]
@@ -100,6 +106,7 @@ internal sealed class EntityModelOpsSkill(DesignContext ctx) : AgentClassSkill<E
                          ?? throw new Exception("EntityRef目标实体不存在: " + t);
             ids.Add(target.Model.Id.ToString());
         }
+
         var members = NewEntityMember.NewEntityRef(ctx, node, name, ids.ToArray(), allowNull);
         var model = (EntityModel)node.Model;
         foreach (var m in members)
@@ -115,7 +122,8 @@ internal sealed class EntityModelOpsSkill(DesignContext ctx) : AgentClassSkill<E
         [Description("父实体名")] string entityName,
         [Description("集合成员名")] string name,
         [Description("子实体名")] string targetEntityName,
-        [Description("子实体上指回父实体的EntityRef成员名")] string targetRefMemberName)
+        [Description("子实体上指回父实体的EntityRef成员名")]
+        string targetRefMemberName)
     {
         var node = await ModelLookup.EnsureCheckedOut(ctx, appId, ModelType.Entity, entityName);
         var targetNode = ModelLookup.Find(ctx, appId, ModelType.Entity, targetEntityName)
@@ -154,21 +162,24 @@ internal sealed class EntityModelOpsSkill(DesignContext ctx) : AgentClassSkill<E
     }
 
     private static IEnumerable<string> SplitNames(string csv) =>
-        csv.Split(new string[] { ",", ";", " " }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        csv.Split(new string[] { ",", ";", " " },
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 }
 
 /// <summary>枚举模型操作：create_enum/add_item/list_items</summary>
-internal sealed class EnumModelOpsSkill(DesignContext ctx) : AgentClassSkill<EnumModelOpsSkill>
+internal sealed class EnumModelOpsSkill(DesignContext ctx) : AgentClassSkill<EnumModelOpsSkill>(SkillArguments.Lenient)
 {
     public override AgentSkillFrontmatter Frontmatter { get; } =
-        new("enum-model-ops", "AppBox枚举模型操作(实体专家托管)：create_enum(name,items)/add_item/list_items，items格式为 Name[:说明] 分号分隔。实体枚举字段前须先建对应枚举。Use when creating or modifying EnumModel.");
+        new("enum-model-ops",
+            "AppBox枚举模型操作(实体专家托管)：create_enum(name,items)/add_item/list_items，items格式为 Name[:说明] 分号分隔。实体枚举字段前须先建对应枚举。Use when creating or modifying EnumModel.");
 
     protected override string Instructions => "先create_enum再按需add_item；值自动递增(1起)且唯一，成员名遵守标识符规则；幂等：list_items确认后不重复添加。";
 
     [AgentSkillScript("create_enum")]
     public async Task<string> CreateEnum([Description("应用ID")] int appId,
         [Description("枚举名")] string name,
-        [Description("项列表：Name[:comment] 用分号分隔")] string items)
+        [Description("项列表：Name[:comment] 用分号分隔")]
+        string items)
     {
         var root = ModelLookup.GetRoot(ctx, appId, ModelType.Enum);
         await ModelCreator.Make(ctx, ModelType.Enum, id => new EnumModel(id, name),
@@ -180,8 +191,10 @@ internal sealed class EnumModelOpsSkill(DesignContext ctx) : AgentClassSkill<Enu
                      StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var parts = raw.Split(new string[] { ":", "：" }, StringSplitOptions.TrimEntries);
-            model.Items.Add(new EnumItem { Name = parts[0], Value = next++, Comment = parts.Length > 1 ? parts[1] : null });
+            model.Items.Add(new EnumItem
+                { Name = parts[0], Value = next++, Comment = parts.Length > 1 ? parts[1] : null });
         }
+
         await node.SaveAsync(null);
         await ctx.UpdateModelDocumentAsync(node);
         AgentRunGates.RecordModel(model.Id);
@@ -215,15 +228,19 @@ internal sealed class EnumModelOpsSkill(DesignContext ctx) : AgentClassSkill<Enu
         var model = (EnumModel)node.Model;
         return model.Items.Count == 0
             ? "(empty)"
-            : string.Join(Environment.NewLine, model.Items.Select(t => $"{t.Name}={t.Value}{(string.IsNullOrEmpty(t.Comment) ? "" : " // " + t.Comment)}"));
+            : string.Join(Environment.NewLine,
+                model.Items.Select(t =>
+                    $"{t.Name}={t.Value}{(string.IsNullOrEmpty(t.Comment) ? "" : " // " + t.Comment)}"));
     }
 }
 
 /// <summary>服务模型文档操作：create_service/read_doc/write_doc/list_methods——伪代码整体读写</summary>
-internal sealed class ServiceModelOpsSkill(DesignContext ctx) : AgentClassSkill<ServiceModelOpsSkill>
+internal sealed class ServiceModelOpsSkill(DesignContext ctx)
+    : AgentClassSkill<ServiceModelOpsSkill>(SkillArguments.Lenient)
 {
     public override AgentSkillFrontmatter Frontmatter { get; } =
-        new("service-model-ops", "AppBox服务模型操作：create_service/read_doc/write_doc/list_methods。伪代码文档整体读写，write_doc同步服务代理。Use when creating or editing ServiceModel.");
+        new("service-model-ops",
+            "AppBox服务模型操作：create_service/read_doc/write_doc/list_methods。伪代码文档整体读写，write_doc同步服务代理。Use when creating or editing ServiceModel.");
 
     protected override string Instructions =>
         "改服务必先read_doc取最新全文，基于全文修改后write_doc整体写回(严禁片段拼接)；" +
@@ -267,16 +284,18 @@ internal sealed class ServiceModelOpsSkill(DesignContext ctx) : AgentClassSkill<
             return "NOT_FOUND service " + serviceName;
         var text = await DocOps.ReadAsync(ctx, node);
         var hits = text.Split(new string[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries)
-            .Where(l => l.TrimStart().StartsWith("public ", StringComparison.Ordinal) && l.Contains("(", StringComparison.Ordinal)).ToList();
+            .Where(l => l.TrimStart().StartsWith("public ", StringComparison.Ordinal) &&
+                        l.Contains("(", StringComparison.Ordinal)).ToList();
         return hits.Count == 0 ? "(no methods)" : string.Join(Environment.NewLine, hits.Select(h => h.Trim()));
     }
 }
 
 /// <summary>视图模型文档操作：create_view/read_doc/write_doc/list_binding_targets——伪代码整体读写</summary>
-internal sealed class ViewModelOpsSkill(DesignContext ctx) : AgentClassSkill<ViewModelOpsSkill>
+internal sealed class ViewModelOpsSkill(DesignContext ctx) : AgentClassSkill<ViewModelOpsSkill>(SkillArguments.Lenient)
 {
     public override AgentSkillFrontmatter Frontmatter { get; } =
-        new("view-model-ops", "AppBox视图模型操作：create_view(name,isLive)/read_doc/write_doc/list_binding_targets。Use when creating or editing ViewModel.");
+        new("view-model-ops",
+            "AppBox视图模型操作：create_view(name,isLive)/read_doc/write_doc/list_binding_targets。Use when creating or editing ViewModel.");
 
     protected override string Instructions =>
         "默认建代码视图(isLive=false)；绑定数据源前先list_binding_targets核对实体与服务真实存在(find_relationships查字段)；" +
@@ -318,7 +337,8 @@ internal sealed class ViewModelOpsSkill(DesignContext ctx) : AgentClassSkill<Vie
     {
         var entities = ModelLookup.GetRoot(ctx, appId, ModelType.Entity).GetAllModelNodes().Select(n => n.Model.Name);
         var services = ModelLookup.GetRoot(ctx, appId, ModelType.Service).GetAllModelNodes().Select(n => n.Model.Name);
-        return "entities: " + string.Join(", ", entities) + Environment.NewLine + "services: " + string.Join(", ", services);
+        return "entities: " + string.Join(", ", entities) + Environment.NewLine + "services: " +
+               string.Join(", ", services);
     }
 }
 
@@ -356,6 +376,7 @@ internal static class SkillMounts
                 skills.Add(new ViewModelOpsSkill(ctx));
                 break;
         }
+
         return skills;
     }
 }

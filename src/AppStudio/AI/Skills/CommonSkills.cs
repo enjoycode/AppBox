@@ -46,15 +46,18 @@ internal static class ModelLookup
                 }
             }
         }
+
         return result;
     }
 }
 
 /// <summary>模型定位与引用面查询(只读)：find_model/list_models/find_referenced_by</summary>
-internal sealed class CommonModelSearchSkill(DesignContext ctx) : AgentClassSkill<CommonModelSearchSkill>
+internal sealed class CommonModelSearchSkill(DesignContext ctx)
+    : AgentClassSkill<CommonModelSearchSkill>(SkillArguments.Lenient)
 {
     public override AgentSkillFrontmatter Frontmatter { get; } =
-        new("common-model-search", "AppBox模型定位与引用查询：find_model查存在性、list_models列同类模型、find_referenced_by查实体引用来源。Use when locating models or judging impact scope.");
+        new("common-model-search",
+            "AppBox模型定位与引用查询：find_model查存在性、list_models列同类模型、find_referenced_by查实体引用来源。Use when locating models or judging impact scope.");
 
     protected override string Instructions =>
         "写任何模型前先find_model判存在(新建还是修改的分水岭)；评估改动影响面用find_referenced_by；" +
@@ -98,10 +101,12 @@ internal sealed class CommonModelSearchSkill(DesignContext ctx) : AgentClassSkil
 }
 
 /// <summary>Roslyn诊断批校验(只读)：get_model_problems——校验闭环的唯一入口</summary>
-internal sealed class CommonProblemsSkill(DesignContext ctx) : AgentClassSkill<CommonProblemsSkill>
+internal sealed class CommonProblemsSkill(DesignContext ctx)
+    : AgentClassSkill<CommonProblemsSkill>(SkillArguments.Lenient)
 {
     public override AgentSkillFrontmatter Frontmatter { get; } =
-        new("common-problems", "对指定模型批量执行语义诊断：get_model_problems(appId,modelType,modelNames)。Use when verifying written models.");
+        new("common-problems",
+            "对指定模型批量执行语义诊断：get_model_problems(appId,modelType,modelNames)。Use when verifying written models.");
 
     protected override string Instructions =>
         "每步的全部目标模型写完(同批含互引实体全部写完)后必须整批校验一次；返回逐行 严重度|消息|位置，NO_ERRORS为通过；" +
@@ -124,37 +129,47 @@ internal sealed class CommonProblemsSkill(DesignContext ctx) : AgentClassSkill<C
                 sb.AppendLine($"{name}: MODEL_NOT_FOUND");
                 continue;
             }
+
             var problems = await GetProblems.Execute(ctx, node);
             if (problems.Count == 0)
             {
                 sb.AppendLine($"{name}: NO_ERRORS");
                 continue;
             }
+
             foreach (var p in problems)
                 sb.AppendLine($"{name}: {(p.IsError ? "ERROR" : "WARN")} {p.Message} @ {p.Position}");
         }
+
         return sb.ToString();
     }
 }
 
 /// <summary>工作区与设计树概览(只读)：design_tree_overview/list_pending_changes</summary>
-internal sealed class CommonWorkspaceSkill(DesignContext ctx) : AgentClassSkill<CommonWorkspaceSkill>
+internal sealed class CommonWorkspaceSkill(DesignContext ctx)
+    : AgentClassSkill<CommonWorkspaceSkill>(SkillArguments.Lenient)
 {
     public override AgentSkillFrontmatter Frontmatter { get; } =
-        new("common-workspace", "设计工作区概览：design_tree_overview按类型列应用内模型清单、list_pending_changes查看未保存变更集。Use when surveying app structure or pending changes.");
+        new("common-workspace",
+            "设计工作区概览：design_tree_overview按类型列应用内模型清单、list_pending_changes查看未保存变更集。Use when surveying app structure or pending changes.");
 
-    protected override string Instructions => "开始规划或收尾复核时可查全貌；list_pending_changes反映本会话已写入但尚未签入的模型(技能脚本写入即刻进暂存区，用户负责最终保存/签入)。";
+    protected override string Instructions =>
+        "开始规划或收尾复核时可查全貌；list_pending_changes反映本会话已写入但尚未签入的模型(技能脚本写入即刻进暂存区，用户负责最终保存/签入)。";
 
     [AgentSkillScript("design_tree_overview")]
     public string DesignTreeOverview([Description("应用ID")] int appId)
     {
         var sb = new StringBuilder();
-        foreach (var type in new[] { ModelType.Entity, ModelType.Service, ModelType.View,
-                         ModelType.Workflow, ModelType.Enum, ModelType.Permission, ModelType.Report })
+        foreach (var type in new[]
+                 {
+                     ModelType.Entity, ModelType.Service, ModelType.View,
+                     ModelType.Workflow, ModelType.Enum, ModelType.Permission, ModelType.Report
+                 })
         {
             var nodes = ModelLookup.GetRoot(ctx, appId, type).GetAllModelNodes().Select(n => n.Model.Name).ToList();
             sb.AppendLine($"{type}: {(nodes.Count == 0 ? "(none)" : string.Join(", ", nodes))}");
         }
+
         return sb.ToString();
     }
 
@@ -174,8 +189,11 @@ internal sealed class CommonWorkspaceSkill(DesignContext ctx) : AgentClassSkill<
 /// <summary>人工问答：ask_human登记暂停请求(经AgentRunGates)，任务本轮结束后进入待人工</summary>
 internal sealed class AskHumanSkill : AgentClassSkill<AskHumanSkill>
 {
+    public AskHumanSkill() : base(SkillArguments.Lenient) { }
+
     public override AgentSkillFrontmatter Frontmatter { get; } =
-        new("ask-human", "需要人类用户决策或补充信息时调用ask_human登记暂停请求，任务将进入待人工(WaitingForHuman)。Use only when blocked on a decision that requires the human.");
+        new("ask-human",
+            "需要人类用户决策或补充信息时调用ask_human登记暂停请求，任务将进入待人工(WaitingForHuman)。Use only when blocked on a decision that requires the human.");
 
     protected override string Instructions =>
         "仅在缺少人类决策时提问一次：语义歧义、破坏性确认、缺少外部信息；问题文本须自带背景与备选项，让人在看板卡片上一次读懂。" +
