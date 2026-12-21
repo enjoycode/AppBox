@@ -191,32 +191,41 @@ internal sealed class TaskKanBanView : View
         var editor = new MarkdownEditor(editorController, FormatQuestionContext(task, reason));
 
         var result = await Dialog.ShowAsync("处置待人工",
-            _ => new Column
+            _ => new Container()
             {
-                Children =
-                [
-                    new Container
-                    {
-                        Padding = EdgeInsets.Only(0, 0, 0, 8),
-                        Child = new Text($"原因：{Cn(reason)}。请在下方回答(Choice必填；Review/Recovery留空表示通过/重试)后确认。")
+                Padding = EdgeInsets.All(10),
+                Child = new Column
+                {
+                    Alignment = HorizontalAlignment.Left,
+                    Spacing = 8,
+                    Children =
+                    [
+                        // 提示语直接用 Text(贴合内容高度)。不可用 Container 包裹：PixUI 的 Container 默认 IsLayoutTight=false，
+                        // 会撑满 Column 分给它的全部高度；作为首个子级吃满整列后，下方 Expanded 内的编辑器高度为 0，OnPaint 因 H<=0 不绘制。
+                        new Text($"原因：{Cn(reason)}。请在下方回答(Choice必填；Review/Recovery留空表示通过/重试)后确认。")
                         {
                             FontSize = 12f, TextColor = Colors.Gray
                         },
-                    },
-                    new Expanded(new Container
-                    {
-                        Child = editor,
-                    }),
-                ],
+                        new Expanded(new Container
+                        {
+                            Child = editor,
+                        }),
+                    ],
+                }
             },
-            dlg => new Row(VerticalAlignment.Middle, 10)
+            dlg => new Container()
             {
-                Children =
+                Height = Button.DefaultHeight + 20,
+                Padding = EdgeInsets.All(10),
+                Child = new Row(VerticalAlignment.Middle, 10)
                 {
-                    new Expanded(),
-                    new Button("搁置(拖回待办可再点)") { OnTap = _ => dlg.Close(DialogResult.Cancel) },
-                    new Button("确认恢复") { OnTap = _ => ConfirmResume(dlg, editor, reason) },
-                },
+                    Children =
+                    {
+                        new Expanded(),
+                        new Button("搁置(拖回待办可再点)") { OnTap = _ => dlg.Close(DialogResult.Cancel) },
+                        new Button("确认恢复") { OnTap = _ => ConfirmResume(dlg, editor, reason) },
+                    },
+                }
             },
             new Size(560, 420));
 
@@ -226,12 +235,13 @@ internal sealed class TaskKanBanView : View
 
     private void ConfirmResume(Dialog dlg, MarkdownEditor editor, WaitReason reason)
     {
+        //编辑器内容 = FormatQuestionContext 的问题上下文 + 人工在 AnswerHeading 下输入的内容；仅截取该标题之后的部分作为回答。
+        //不能沿用 IndexOf("\n## ")：它会命中"## 待人工问题"一节的分节符，把问题原文也带进回答。
         var text = editor.Markdown;
-        var body = text;
-        //剥离问题上下文前言，仅保留人工输入部分
-        var cut = body.IndexOf("\n## ", StringComparison.Ordinal);
-        if (cut >= 0)
-            body = body[(cut + 1)..].Trim();
+        var headingIndex = text.IndexOf(AnswerHeading, StringComparison.Ordinal);
+        var body = headingIndex >= 0
+            ? text[(headingIndex + AnswerHeading.Length)..].Trim()
+            : text.Trim();
 
         if (reason == WaitReason.Choice && string.IsNullOrWhiteSpace(body))
         {
@@ -269,9 +279,12 @@ internal sealed class TaskKanBanView : View
         await _tasks.UpsertAsync(task);
     }
 
+    /// <summary>回答对话框中人工输入区的标题；由 FormatQuestionContext 生成、ConfirmResume 据此截取回答，单一来源防止两处漂移</summary>
+    private const string AnswerHeading = "## 人工回答";
+
     private static string FormatQuestionContext(AITask task, WaitReason reason) =>
         "## 任务：" + task.Title + "\n\n## 待人工问题(" + Cn(reason) + ")\n\n" +
-        (task.Question ?? "(无问题文本)") + "\n\n## 人工回答\n\n";
+        (task.Question ?? "(无问题文本)") + "\n\n" + AnswerHeading + "\n\n";
 
     #endregion
 
