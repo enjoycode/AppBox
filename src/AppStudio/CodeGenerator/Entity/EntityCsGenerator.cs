@@ -198,7 +198,6 @@ internal static class EntityCsGenerator
                 case EntityFieldType.Decimal:
                     sb.Append($"={field.DefaultValue}m");
                     break;
-                case EntityFieldType.EntityId:
                 case EntityFieldType.Guid:
                     if (field.DefaultValue == "Guid.Empty")
                         sb.Append("=Guid.Empty");

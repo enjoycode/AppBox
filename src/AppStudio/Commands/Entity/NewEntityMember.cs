@@ -81,7 +81,6 @@ internal static class NewEntityMember
                 return double.TryParse(defaultValue, out _);
             case EntityFieldType.Decimal:
                 return decimal.TryParse(defaultValue, out _);
-            case EntityFieldType.EntityId:
             case EntityFieldType.Guid:
                 return Guid.TryParse(defaultValue, out _) || defaultValue == "Guid.Empty";
             case EntityFieldType.Enum:
@@ -171,7 +170,7 @@ internal static class NewEntityMember
                 throw new Exception($"Name has exists: {name}Id");
             // 添加外键Id列, eg: Customer -> CustomerId
             var fkId =
-                new EntityFieldMember(model, $"{name}Id", EntityFieldType.EntityId, allowNull, true);
+                new EntityFieldMember(model, $"{name}Id", EntityFieldType.Guid, allowNull, true);
             res.Add(fkId);
             fkMemberIds = [fkId.MemberId];
         }

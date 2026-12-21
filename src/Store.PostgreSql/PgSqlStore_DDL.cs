@@ -336,7 +336,6 @@ partial class PgSqlStore
         {
             switch (field.FieldType)
             {
-                case EntityFieldType.EntityId:
                 case EntityFieldType.Guid:
                     return field.DefaultValue == "Guid.Empty"
                         ? "'00000000-0000-0000-0000-000000000000'"
