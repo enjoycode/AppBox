@@ -15,8 +15,8 @@ internal sealed class NewEntityMemberDialog : Dialog
         Width = 380;
         Height = 330;
         Title.Value = "New Entity Member";
-        
-        _fieldType.AddListener(this, static (w,s) =>((NewEntityMemberDialog)w).OnFieldTypeChanged(s));
+
+        _fieldType.AddListener(this, static (w, s) => ((NewEntityMemberDialog)w).OnFieldTypeChanged(s));
     }
 
     private static readonly string[] MemberTypes = ["EntityField", "EntityRef", "EntitySet", "EntityRefField"];
@@ -85,7 +85,10 @@ internal sealed class NewEntityMemberDialog : Dialog
                             new FormItem("Target:",
                                 new Select<ModelNode>(_entityRefTarget)
                                 {
-                                    Options = _designContext.DesignTree.FindNodesByType(ModelType.Entity),
+                                    //仅可选择与当前实体同存储类型的目标(新建校验见NewEntityMember.NewEntityRef)
+                                    Options = _designContext.DesignTree.FindNodesByType(ModelType.Entity)
+                                        .Where(t => ((EntityModel)t.Model).DataStoreKind ==
+                                                    ((EntityModel)_modelNode.Model).DataStoreKind).ToArray(),
                                     LabelGetter = node => $"{node.AppNode.Label}.{node.Label}"
                                 }),
                             new FormItem("AllowNull:", new Checkbox(_allowNull))

@@ -166,13 +166,8 @@ internal static class NewEntityMember
         }
         else
         {
-            if (model.Members.Any(t => t.Name == $"{name}Id"))
-                throw new Exception($"Name has exists: {name}Id");
-            // 添加外键Id列, eg: Customer -> CustomerId
-            var fkId =
-                new EntityFieldMember(model, $"{name}Id", EntityFieldType.Guid, allowNull, true);
-            res.Add(fkId);
-            fkMemberIds = [fkId.MemberId];
+            //DTO引用为纯导航属性:不创建外键字段(实体无主键概念,外键字段无从同步)
+            fkMemberIds = [];
         }
 
         // 如果为聚合引用则添加对应的Type列, eg: CostBill -> CostBillType

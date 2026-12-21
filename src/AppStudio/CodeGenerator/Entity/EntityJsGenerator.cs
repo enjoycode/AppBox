@@ -226,7 +226,7 @@ public static class EntityJsGenerator
         sb.Append($"set {name}(value) {{");
         //TODO: check allow null and value == null
         sb.Append($"this._{name}=value;");
-        //同步设置聚合引用类型成员的值及外键成员的值
+        //同步设置聚合引用类型成员的值及外键成员的值(仅Sql存储;DTO引用为纯导航属性,不同步)
         if (entityRef.Owner.DataStoreKind == DataStoreKind.Sql)
         {
             if (entityRef.IsUnionRef)
@@ -283,10 +283,6 @@ public static class EntityJsGenerator
                         : $"this.{fkMember.Name} = value.{pkMember.Name};");
                 }
             }
-        }
-        else
-        {
-            throw new NotImplementedException("生成实体的EntityRef成员代码");
         }
 
         sb.Append($"this.OnPropertyChanged({entityRef.MemberId});");

@@ -16,8 +16,11 @@ public sealed class EntityRefMember : EntityMember, IModelReferencer
         short[] fkMemberIds, bool allowNull = true, bool foreignConstraint = true)
         : base(owner, name, allowNull)
     {
-        if (fkMemberIds == null || fkMemberIds.Length == 0)
+        if (fkMemberIds == null)
             throw new ArgumentNullException(nameof(fkMemberIds));
+        if (fkMemberIds.Length == 0 && owner.DataStoreKind == DataStoreKind.Sql)
+            throw new ArgumentException("Sql实体的引用成员必须指定外键成员", nameof(fkMemberIds));
+        //DTO(DataStoreKind.None)的引用成员为纯导航属性,允许没有外键成员
 
         RefModelIds = [refModelId];
         IsReverse = false;

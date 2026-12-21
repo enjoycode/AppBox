@@ -266,13 +266,22 @@ internal static class EntityCsGenerator
 
         sb.Append("\t\tset\n");
         sb.Append("\t\t{\n"); //prop set start
-        sb.Append($"\t\t\t_{fieldName} = value");
-        if (!entityRef.AllowNull) sb.Append(" ?? throw new ArgumentNullException()");
-        sb.Append(";\n");
-
-        //同步设置聚合引用类型成员的值及外键成员的值
-        if (entityRef.Owner.DataStoreKind == DataStoreKind.Sql)
+        if (entityRef.Owner.DataStoreKind == DataStoreKind.None)
         {
+            //DTO引用为纯导航属性:无主键概念,从目标对象无从推导外键值,不同步外键及类型成员
+            //空值校验在前、引用相等短路在后,避免字段初值null时漏检
+            if (!entityRef.AllowNull)
+                sb.Append($"\t\t\tif (value == null) throw new ArgumentNullException(nameof(value));\n");
+            sb.Append($"\t\t\tif (ReferenceEquals(_{fieldName}, value)) return;\n");
+            sb.Append($"\t\t\t_{fieldName} = value;\n");
+        }
+        else if (entityRef.Owner.DataStoreKind == DataStoreKind.Sql)
+        {
+            sb.Append($"\t\t\t_{fieldName} = value");
+            if (!entityRef.AllowNull) sb.Append(" ?? throw new ArgumentNullException(nameof(value))");
+            sb.Append(";\n");
+
+            //同步设置聚合引用类型成员的值及外键成员的值
             if (entityRef.IsUnionRef)
             {
                 var typeMember = entityRef.Owner.GetMember(entityRef.TypeMemberId)!;
@@ -283,7 +292,8 @@ internal static class EntityCsGenerator
                     for (var i = 0; i < entityRef.FKMemberIds.Length; i++)
                     {
                         var fkMember = (EntityFieldMember)entityRef.Owner.GetMember(entityRef.FKMemberIds[i])!;
-                        if (fkMember.IsPrimaryKey) continue; //暂OrgUnit特例
+                        if (fkMember.IsPrimaryKey)
+                            continue; //TODO:暂OrgUnit特例——主键FK经属性setter赋值会被不可修改主键守卫拦截(非Detached状态抛异常),待改为backing field赋值+手动OnPropertyChanged以对齐手写OrgUnit.cs
                         sb.Append($"\t\t\t\t{fkMember.Name} = null;\n");
                     }
 
@@ -296,14 +306,17 @@ internal static class EntityCsGenerator
                     refModelNode = tree.FindModelNode(refModelId)!;
                     var refModelAppName = refModelNode.AppNode.Model.Name;
                     var refModel = (EntityModel)refModelNode.Model;
-                    var refPks = refModel.SqlStoreOptions!.PrimaryKeys;
+                    var refSqlStoreOptions = refModel.SqlStoreOptions
+                                             ?? throw new Exception(
+                                                 $"EntityRef[{entityRef.Owner.Name}.{entityRef.Name}]的目标模型{refModel.Name}没有Sql存储配置");
+                    var refPks = refSqlStoreOptions.PrimaryKeys;
 
                     sb.Append($"\t\t\tcase {refModelAppName}.Entities.{refModel.Name} _{refModel.Name}:\n");
                     sb.Append($"\t\t\t\t{typeMember.Name} = {refModel.Id.Value.ToString()}L;\n");
                     for (var i = 0; i < entityRef.FKMemberIds.Length; i++)
                     {
                         var fkMember = (EntityFieldMember)entityRef.Owner.GetMember(entityRef.FKMemberIds[i])!;
-                        if (fkMember.IsPrimaryKey) continue; //暂OrgUnit特例
+                        if (fkMember.IsPrimaryKey) continue; //TODO:暂OrgUnit特例,同上
                         var pkMember = refModel.GetMember(refPks[i].MemberId)!;
                         sb.Append($"\t\t\t\t{fkMember.Name} = _{refModel.Name}.{pkMember.Name};\n");
                     }
@@ -311,7 +324,8 @@ internal static class EntityCsGenerator
                     sb.Append("\t\t\t\tbreak;\n");
                 }
 
-                sb.Append("\t\t\tdefault: throw new ArgumentException();\n");
+                sb.Append(
+                    $"\t\t\tdefault: throw new ArgumentException(\"Invalid ref type for {entityRef.Owner.Name}.{entityRef.Name}: \" + value?.GetType().Name);\n");
                 sb.Append("\t\t\t}\n"); //end switch (value)
                 if (entityRef.AllowNull)
                     sb.Append("\t\t\t}\n"); //end if (value == null)
@@ -319,7 +333,10 @@ internal static class EntityCsGenerator
             else
             {
                 var refModel = (EntityModel)refModelNode.Model;
-                var refPks = refModel.SqlStoreOptions!.PrimaryKeys;
+                var refSqlStoreOptions = refModel.SqlStoreOptions
+                                         ?? throw new Exception(
+                                             $"EntityRef[{entityRef.Owner.Name}.{entityRef.Name}]的目标模型{refModel.Name}没有Sql存储配置");
+                var refPks = refSqlStoreOptions.PrimaryKeys;
                 for (var i = 0; i < entityRef.FKMemberIds.Length; i++)
                 {
                     var fkMember = entityRef.Owner.GetMember(entityRef.FKMemberIds[i])!;
@@ -332,10 +349,12 @@ internal static class EntityCsGenerator
         }
         else
         {
-            throw new NotImplementedException("生成实体的EntityRef成员代码");
+            throw new NotSupportedException(
+                $"EntityRef成员[{entityRef.Owner.Name}.{entityRef.Name}]暂不支持存储类型 {entityRef.Owner.DataStoreKind}");
         }
 
-        //TODO: DbEntity.OnPropertyChanged
+        //通知引用成员自身的值变更(FK/类型成员各自的setter已触发自己的通知)
+        sb.Append($"\t\t\tOnPropertyChanged({entityRef.MemberId});\n");
         sb.Append("\t\t}\n"); //prop set end
 
         sb.Append("\t}\n"); //prop end
