@@ -70,7 +70,7 @@ internal sealed class TaskWorkflow(
     SessionStore sessions,
     DesignContext? verifyContext = null)
 {
-    private const int RepairRounds = 3;   // 每步诊断回喂修复上限
+    private const int RepairRounds = 3; // 每步诊断回喂修复上限
     private const int PlanRegenerate = 2; // Plan校验不过重发上限
 
     /// <summary>(任务, 日志)供看板/聊天面板展示</summary>
@@ -84,7 +84,8 @@ internal sealed class TaskWorkflow(
     public Task<AITaskStatus> ResumeAsync(AITask task, string humanAnswer, CancellationToken ct) =>
         GuardAsync(task, countAttempt: false, humanAnswer, ct);
 
-    private async Task<AITaskStatus> GuardAsync(AITask task, bool countAttempt, string? resumeAnswer, CancellationToken ct)
+    private async Task<AITaskStatus> GuardAsync(AITask task, bool countAttempt, string? resumeAnswer,
+        CancellationToken ct)
     {
         var pause = new PauseRequest();
         var touched = new HashSet<ModelId>(task.TouchedModels ?? []);
@@ -151,6 +152,7 @@ internal sealed class TaskWorkflow(
                 return task.Status;
             }
         }
+
         task.Status = AITaskStatus.Doing;
         task.PendingAnswer = null; //回答已消费
         await SaveAsync().ConfigureAwait(false);
@@ -166,6 +168,7 @@ internal sealed class TaskWorkflow(
                 await SaveAsync().ConfigureAwait(false);
                 return task.Status;
             }
+
             await SaveAsync().ConfigureAwait(false);
             Report(task, $"Plan已生成：{task.Plan.Count}步");
         }
@@ -185,7 +188,8 @@ internal sealed class TaskWorkflow(
 
             step.Status = AITaskStatus.Doing;
             await SaveAsync().ConfigureAwait(false);
-            Report(task, $"步骤{step.Index + 1}/{task.Plan.Count}：{step.TargetType} {string.Join(", ", step.TargetModels)}");
+            Report(task,
+                $"步骤{step.Index + 1}/{task.Plan.Count}：{step.TargetType} {string.Join(", ", step.TargetModels)}");
 
             var message = resumePending ? resumeAnswer! : BuildStepPrompt(task, step);
             resumePending = false;
@@ -265,10 +269,12 @@ internal sealed class TaskWorkflow(
                 list.Add($"{name}: MODEL_NOT_FOUND");
                 continue;
             }
+
             var problems = await GetProblems.Execute(ctx, node);
             foreach (var p in problems)
                 list.Add($"{name}: {(p.IsError ? "ERROR" : "WARN")} {p.Message} @ {p.Position}");
         }
+
         return [.. list];
     }
 
@@ -288,6 +294,7 @@ internal sealed class TaskWorkflow(
                 return plan;
             Report(task, $"Plan校验未过，重发{attempt + 1}/{PlanRegenerate}");
         }
+
         return null;
     }
 
@@ -323,10 +330,12 @@ internal sealed class TaskWorkflow(
                     if (m.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(m.GetString()))
                         step.TargetModels.Add(m.GetString()!);
                 }
+
                 if (step.TargetModels.Count == 0)
                     return false;
                 steps.Add(step);
             }
+
             plan = steps;
             return steps.Count > 0;
         }
@@ -352,6 +361,7 @@ internal sealed class TaskWorkflow(
                 return false;
             lastRank = rank;
         }
+
         return true;
     }
 
@@ -365,9 +375,10 @@ internal sealed class TaskWorkflow(
     };
 
     private static string BuildPlanPrompt(AITask task, int attempt) =>
-        $"请为任务[{task.Title}](标签{task.Tag})产出执行计划JSON数组。\n\n## 设计文档\n{task.Description}" +
-        (attempt == 0 ? "" :
-            "\n\n上一次Plan未通过确定性校验(要求：targetType仅限Enum/Entity/Service/View、连续编号、Enum→Entity→Service→View拓扑有序、每步targetModels非空)，工作流/报表等域外模型请剔除并说明，然后严格按规则重出。");
+        $"目标应用ID：{task.AppId}——所有技能脚本的appId参数一律用此值，禁止猜测。\n\n请为任务[{task.Title}](标签{task.Tag})产出执行计划JSON数组。\n\n## 设计文档\n{task.Description}" +
+        (attempt == 0
+            ? ""
+            : "\n\n上一次Plan未通过确定性校验(要求：targetType仅限Enum/Entity/Service/View、连续编号、Enum→Entity→Service→View拓扑有序、每步targetModels非空)，工作流/报表等域外模型请剔除并说明，然后严格按规则重出。");
 
     private static string BuildStepPrompt(AITask task, TaskStep step)
     {
@@ -375,6 +386,7 @@ internal sealed class TaskWorkflow(
             .Where(s => s.Status == AITaskStatus.Done && s.Index != step.Index)
             .SelectMany(s => s.TargetModels));
         return $"完成本步骤：{step.TargetType} {string.Join(", ", step.TargetModels)}({(step.IsNew ? "新建" : "修改")})。" +
+               $"\n\n目标应用ID：{task.AppId}——所有技能脚本的appId参数一律用此值，禁止猜测。" +
                $"\n\n## 总体设计\n{task.Description}" +
                $"\n\n## 本步要点\n{step.DesignPoints}" +
                $"\n\n## 已完成产物\n{(done.Length == 0 ? "(无，本步为首步)" : done)}";
@@ -383,7 +395,8 @@ internal sealed class TaskWorkflow(
     private static string BuildClosingPrompt(AITask task)
     {
         var done = string.Join("；", task.Plan!.SelectMany(s => s.TargetModels));
-        return $"任务[{task.Title}]全部步骤已完成(产物：{done})。请按规范产出收尾摘要：Feature列产物清单与各步结果；BugFix对照期望行为复核并写明人工验收步骤。";
+        return
+            $"任务[{task.Title}]全部步骤已完成(产物：{done})。目标应用ID：{task.AppId}——所有技能脚本的appId参数一律用此值，禁止猜测。请按规范产出收尾摘要：Feature列产物清单与各步结果；BugFix对照期望行为复核并写明人工验收步骤。";
     }
 
     private void Report(AITask task, string message) => Progress?.Invoke(task, message);

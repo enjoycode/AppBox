@@ -75,14 +75,18 @@ internal sealed class ExpertAgentFactory : IDisposable
     private Entry Build(ExpertKind kind)
     {
         var skills = SkillMounts.For(kind, _designContext);
-        AgentSkillsProvider? provider = skills.Count == 0 ? null : new AgentSkillsProvider(skills,
-            new AgentSkillsProviderOptions
-            {
-                //技能工具为进程内可信只读/脚本操作，v1免审批(MAF函数审批门为演进项，粒度即run_skill_script)
-                DisableLoadSkillApproval = true,
-                DisableReadSkillResourceApproval = true,
-                DisableRunSkillScriptApproval = true,
-            });
+        AgentSkillsProvider? provider = skills.Count == 0
+            ? null
+            : new AgentSkillsProvider(skills,
+                new AgentSkillsProviderOptions
+                {
+                    //技能工具为进程内可信只读/脚本操作，v1免审批(MAF函数审批门为演进项，粒度即run_skill_script)
+                    DisableLoadSkillApproval = true,
+                    DisableReadSkillResourceApproval = true,
+                    DisableRunSkillScriptApproval = true,
+                    //技能脚本异常的真实消息回喂模型(默认仅通用Function failed包装，模型无从自愈、现场无从诊断)
+                    IncludeDetailedErrors = true,
+                });
         var chatClient = _registry.GetChatClient(_registry.GetBinding(kind.ToString()));
         var options = new ChatClientAgentOptions
         {
