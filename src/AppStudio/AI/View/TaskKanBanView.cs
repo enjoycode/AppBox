@@ -386,7 +386,7 @@ internal sealed class TaskKanBanView : View
     {
         dlg.Close(DialogResult.Cancel);
         var result = await Dialog.ShowConfirmAsync("删除任务", $"确定删除「{task.Title}」？其将作为其他任务前序时按已满足处理。");
-        if (result != DialogResult.OK)
+        if (result != DialogResult.Yes)
             return;
         if (!TaskTransitions.CanDelete(task))
         {
