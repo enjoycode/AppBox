@@ -252,6 +252,12 @@ internal sealed class TaskKanBanView : View
             ? text[(headingIndex + AnswerHeading.Length)..].Trim()
             : text.Trim();
 
+        //剥掉未改写的建议段(与 FormatQuestionContext 同源)：原样保留视为未回答——Choice 必填校验、Review/Recovery 留空语义均不变；
+        //在建议之后直接续写而未删除建议时，剥前缀后同样得到干净回答
+        var hint = SuggestionHint(reason);
+        if (body.StartsWith(hint, StringComparison.Ordinal))
+            body = body[hint.Length..].Trim();
+
         if (reason == WaitReason.Choice && string.IsNullOrWhiteSpace(body))
         {
             Notification.Error("待选择(Choice)必须填写回答");
@@ -292,10 +298,19 @@ internal sealed class TaskKanBanView : View
     /// <summary>回答对话框中人工输入区的标题；由 FormatQuestionContext 生成、ConfirmResume 据此截取回答，单一来源防止两处漂移</summary>
     private const string AnswerHeading = "## 人工回答";
 
+    /// <summary>答案区建议段落：既是"人工回答"标题下紧随的可输入段落(光标落点)，也是填写指引；
+    /// 由 FormatQuestionContext 生成、ConfirmResume 按同一起点剥离，单一来源防止两处漂移</summary>
+    private static string SuggestionHint(WaitReason reason) => reason switch
+    {
+        WaitReason.Choice => "(请回复选项，如：A；可补充理由)",
+        WaitReason.Review => "(请填写审核意见；留空=通过)",
+        _ => "(请填写处理意见，如：重试；留空=重试)",
+    };
+
     private string FormatQuestionContext(AITask task, WaitReason reason) =>
         "## 任务：" + task.Title + "\n\n## 待人工问题(" + Cn(reason) + ")\n\n" +
         (string.IsNullOrWhiteSpace(task.Question) ? "(无问题文本)" : FormatAppRefs(task.Question)) + "\n\n" +
-        AnswerHeading + "\n\n";
+        AnswerHeading + "\n\n" + SuggestionHint(reason);
 
     #endregion
 
