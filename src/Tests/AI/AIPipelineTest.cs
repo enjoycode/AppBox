@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using AppBoxCore;
 using AppBoxDesign.AI;
 using Microsoft.Agents.AI;
@@ -335,6 +336,108 @@ internal class AIPipelineTest
         File.WriteAllText(path, """{"conversationId": "conv_keep123"}""");
         var kept = _sessions.LoadAsync(agent, "legacy").GetAwaiter().GetResult();
         Assert.That((kept as ChatClientAgentSession)?.ConversationId, Is.EqualTo("conv_keep123"), "conv_会话ID应保留");
+    }
+
+    [Test]
+    public void SessionStoreArchive_RenamesAndKeepsContent()
+    {
+        //重置会话：归档为{sessionId}-{时间戳}.json留存——原文件消失不再被读入，内容不丢；无旧会话归档返回null
+        var agent = new ChatClientAgent(new ScriptedChatClient(_ => "OK"), new ChatClientAgentOptions { Name = "T" });
+        var path = Path.Combine(_dir, "sessions", "pm-chat-1.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, """{"conversationId": "conv_archive1"}""");
+
+        var archived = _sessions.ArchiveSession("pm-chat-1");
+
+        Assert.That(archived, Does.StartWith("pm-chat-1-"), "应返回带时间戳的归档文件名");
+        Assert.That(File.Exists(path), Is.False, "原会话文件应已不在");
+        Assert.That(File.ReadAllText(Path.Combine(_dir, "sessions", archived!)), Does.Contain("conv_archive1"), "归档内容应留存不丢");
+        Assert.That(_sessions.LoadAsync(agent, "pm-chat-1").GetAwaiter().GetResult(), Is.Null, "归档后按原sessionId不应再读入");
+        Assert.That(_sessions.ArchiveSession("pm-chat-1"), Is.Null, "无旧会话归档应返回null");
+    }
+
+    [Test]
+    public void SessionStoreListAndRestoreArchives()
+    {
+        //历史列表与恢复：ListArchives只列本sessionId的归档件且按时间降序(时间戳取自文件名)；
+        //RestoreArchive先把现行会话归档留存，再把选中归档改回现行会话
+        var dir = Path.Combine(_dir, "sessions");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "pm-chat-1.json"), """{"v": "current"}""");
+        File.WriteAllText(Path.Combine(dir, "pm-chat-1-20260101-010101.json"), """{"v": "old1"}""");
+        File.WriteAllText(Path.Combine(dir, "pm-chat-1-20260102-010101.json"), """{"v": "old2"}""");
+        File.WriteAllText(Path.Combine(dir, "pm-chat-2-20260101-010101.json"), """{"v": "other"}""");
+        File.WriteAllText(Path.Combine(dir, "tasks.json"), "{}"); //非会话文件不应混入
+
+        var archives = _sessions.ListArchives("pm-chat-1");
+
+        Assert.That(archives, Has.Count.EqualTo(2), "应只列本会话的归档件");
+        Assert.That(archives[0].FileName, Is.EqualTo("pm-chat-1-20260102-010101.json"), "较新归档应排前");
+        Assert.That(archives[0].ArchivedAt, Is.EqualTo(new DateTime(2026, 1, 2, 1, 1, 1)), "时间戳应从文件名解析");
+
+        var ok = _sessions.RestoreArchive("pm-chat-1", "pm-chat-1-20260102-010101.json");
+
+        Assert.That(ok, Is.True, "恢复应成功");
+        Assert.That(File.ReadAllText(Path.Combine(dir, "pm-chat-1.json")), Does.Contain("old2"), "归档内容应成为现行会话");
+        Assert.That(File.Exists(Path.Combine(dir, "pm-chat-1-20260102-010101.json")), Is.False, "被恢复的归档件应已不在");
+        Assert.That(File.Exists(Path.Combine(dir, "pm-chat-1-20260101-010101.json")), Is.True, "其余归档应保留");
+        var after = _sessions.ListArchives("pm-chat-1");
+        Assert.That(after, Has.Count.EqualTo(2), "恢复时的现行会话应已自动归档留存(old1+刚才的current)");
+        Assert.That(after[0].ArchivedAt, Is.GreaterThan(archives[1].ArchivedAt), "刚归档的现行会话应排最前");
+        Assert.That(_sessions.RestoreArchive("pm-chat-1", "not-exist.json"), Is.False, "恢复不存在的归档应返回false");
+        Assert.That(_sessions.RestoreArchive("pm-chat-1", "../evil.json"), Is.False, "含路径分隔符的归档文件名应被拒绝");
+    }
+
+    [Test]
+    public void SessionReplayParse_MapsEntriesAndSkipsNoise()
+    {
+        //回放解析：user/assistant文本、reasoning(thinking)、functionCall(参数保留原始JsonElement)映射为条目；
+        //tool结果、未知$type、坏条目与contents非数组的消息跳过；无存档/坏JSON返回空列表且不删文件；提供者键名不硬编码
+        var path = Path.Combine(_dir, "sessions", "pm-chat-9.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, """
+        {
+          "stateBag": {
+            "InMemoryChatHistoryProvider": {
+              "messages": [
+                { "role": "user", "contents": [ { "$type": "text", "text": "你好" } ] },
+                { "role": "assistant", "contents": [
+                    { "$type": "reasoning", "text": "思考中", "additionalProperties": {} },
+                    { "$type": "functionCall", "name": "QueryTasks", "arguments": { "page": 1, "tag": "Feature" }, "informationalOnly": true, "callId": "c1" } ] },
+                { "role": "tool", "contents": [ { "$type": "functionResult", "result": "ok", "callId": "c1" } ] },
+                { "role": "assistant", "contents": [ { "$type": "text", "text": "答复" } ] },
+                { "role": "user", "contents": [ { "$type": "unknownKind", "text": "x" }, "garbage", { "$type": "text" } ] },
+                { "role": "assistant", "contents": "not-an-array" }
+              ]
+            }
+          }
+        }
+        """);
+
+        var entries = SessionReplay.ParseHistory(_sessions.ReadHistory("pm-chat-9"));
+
+        Assert.That(entries, Has.Count.EqualTo(4), "tool结果/未知类型/坏条目应跳过");
+        Assert.That(entries[0], Is.EqualTo(new ReplayUser("你好")));
+        Assert.That(entries[1], Is.EqualTo(new ReplayAiText("思考中", Thinking: true)));
+        var call = (ReplayAiFunctionCall)entries[2];
+        Assert.That(call.Name, Is.EqualTo("QueryTasks"));
+        Assert.That(call.Arguments!["page"], Is.InstanceOf<JsonElement>(), "参数应保留原始JsonElement形态(与在线路径一致)");
+        Assert.That(((JsonElement)call.Arguments["page"]).GetInt32(), Is.EqualTo(1));
+        Assert.That(((JsonElement)call.Arguments["tag"]).GetString(), Is.EqualTo("Feature"));
+        Assert.That(entries[3], Is.EqualTo(new ReplayAiText("答复", Thinking: false)));
+
+        //提供者键名不硬编码：stateBag下任意含messages数组的提供者对象均可识别
+        File.WriteAllText(Path.Combine(_dir, "sessions", "pm-chat-10.json"),
+            """{ "stateBag": { "SomeFutureProvider": { "messages": [ { "role": "user", "contents": [ { "$type": "text", "text": "x" } ] } ] } } }""");
+        Assert.That(SessionReplay.ParseHistory(_sessions.ReadHistory("pm-chat-10")),
+            Is.EqualTo(new List<ReplayEntry> { new ReplayUser("x") }), "提供者键名演进不应影响识别");
+
+        //无存档与坏JSON：返回空列表且不删除文件(回放只读，坏档留待LoadAsync自愈)
+        Assert.That(_sessions.ReadHistory("pm-chat-none"), Is.Empty, "无存档应返回空列表");
+        var badPath = Path.Combine(_dir, "sessions", "pm-chat-11.json");
+        File.WriteAllText(badPath, "not-json{{{");
+        Assert.That(_sessions.ReadHistory("pm-chat-11"), Is.Empty, "坏JSON应返回空列表");
+        Assert.That(File.Exists(badPath), Is.True, "回放读取不应删除坏档");
     }
 
     /// <summary>脚本化IChatClient桩：按最后一条用户消息文本路由固定应答；流式路径复用同一应答</summary>

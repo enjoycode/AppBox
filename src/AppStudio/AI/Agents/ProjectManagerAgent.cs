@@ -1,5 +1,6 @@
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
+using PixUI.AIChatBox;
 
 namespace AppBoxDesign.AI;
 
@@ -67,9 +68,20 @@ internal static class ProjectManagerAgent
     public static Task SaveSessionAsync(int appId, AgentSession session, CancellationToken ct = default) =>
         AIRuntime.Sessions!.SaveAsync(Agent, MakeSessionId(appId), session, ct);
 
-    /// <summary>删除该应用的持久化会话(重置会话/新建会话)</summary>
-    public static Task DeleteSessionAsync(int appId, CancellationToken ct = default) =>
-        AIRuntime.Sessions!.DeleteAsync(MakeSessionId(appId), ct);
+    /// <summary>归档该应用的持久化会话(重置会话：旧历史留存不再读入，另起新会话)；返回归档文件名，无旧会话为null</summary>
+    public static string? ArchiveSession(int appId) => AIRuntime.Sessions!.ArchiveSession(MakeSessionId(appId));
+
+    /// <summary>列出该应用的PM会话归档件(重置产物)，按归档时间降序</summary>
+    public static List<ArchivedSession> ListArchivedSessions(int appId) =>
+        AIRuntime.Sessions!.ListArchives(MakeSessionId(appId));
+
+    /// <summary>恢复归档件为该应用的现行会话(恢复前先把现行会话归档留存)</summary>
+    public static bool RestoreSession(int appId, string archiveFileName) =>
+        AIRuntime.Sessions!.RestoreArchive(MakeSessionId(appId), archiveFileName);
+
+    /// <summary>回放该应用会话的存档历史到消息区(重启读回/恢复会话后调用；视图未布局或坏档时跳过)</summary>
+    public static void ReplaySessionHistory(int appId, ChatBoxController controller) =>
+        SessionReplay.Replay(AIRuntime.Sessions!, MakeSessionId(appId), controller);
 
     private static void OnBindingChanged(string agentKey)
     {

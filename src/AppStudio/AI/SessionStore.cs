@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Agents.AI;
@@ -108,6 +109,132 @@ internal sealed class SessionStore(string? directory = null)
         return Task.CompletedTask;
     }
 
+    /// <summary>
+    /// 归档会话：重命名为{sessionId}-{时间戳}.json留存(重置会话用)，返回归档文件名；
+    /// 源文件不存在或改名失败返回null(归档失败不影响主流程)。LoadAsync按精确sessionId查找，归档件不再被读入。
+    /// </summary>
+    public string? ArchiveSession(string sessionId)
+    {
+        var path = GetPath(sessionId);
+        if (!File.Exists(path))
+            return null;
+        var baseName = Path.GetFileNameWithoutExtension(path);
+        var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+        var archivePath = Path.Combine(_directory, baseName + "-" + stamp + ".json");
+        var seq = 1;
+        while (File.Exists(archivePath)) //同秒重名避让
+            archivePath = Path.Combine(_directory, baseName + "-" + stamp + "-" + seq++ + ".json");
+        try
+        {
+            File.Move(path, archivePath);
+            return Path.GetFileName(archivePath);
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// 列出该会话的归档件({sessionId}-{时间戳}*.json)，按归档时间降序；目录读取失败返回空列表。
+    /// 时间戳取自文件名(ArchiveSession约定)，解析失败回退文件修改时间。
+    /// </summary>
+    public List<ArchivedSession> ListArchives(string sessionId)
+    {
+        var result = new List<ArchivedSession>();
+        var basePath = GetPath(sessionId);
+        var directory = Path.GetDirectoryName(basePath)!;
+        var baseName = Path.GetFileNameWithoutExtension(basePath);
+        try
+        {
+            foreach (var path in Directory.GetFiles(directory, baseName + "-*.json"))
+            {
+                var name = Path.GetFileNameWithoutExtension(path);
+                var stampText = name[(baseName.Length + 1)..];
+                var at = DateTime.TryParseExact(stampText.Length >= 15 ? stampText[..15] : stampText,
+                    "yyyyMMdd-HHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)
+                    ? parsed
+                    : File.GetLastWriteTime(path);
+                result.Add(new ArchivedSession(Path.GetFileName(path), at));
+            }
+        }
+        catch (IOException)
+        {
+            return [];
+        }
+        return [.. result.OrderByDescending(a => a.ArchivedAt).ThenByDescending(a => a.FileName, StringComparer.Ordinal)];
+    }
+
+    /// <summary>
+    /// 恢复归档件为该会话的现行会话：先把现行会话(若存在)归档留存，再把归档件改回规范sessionId。
+    /// 归档件名非法(含路径分隔符/非.json)、不存在或改名失败返回false。
+    /// </summary>
+    public bool RestoreArchive(string sessionId, string archiveFileName)
+    {
+        if (string.IsNullOrEmpty(archiveFileName) ||
+            archiveFileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+            !archiveFileName.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+            return false;
+        var archivePath = Path.Combine(_directory, archiveFileName);
+        if (!File.Exists(archivePath))
+            return false;
+        try
+        {
+            if (File.Exists(GetPath(sessionId)))
+                ArchiveSession(sessionId); //恢复前把现行会话归档留存，防丢
+            File.Move(archivePath, GetPath(sessionId));
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// 读会话存档并提取聊天历史条目(stateBag.*.messages，MAF官方序列化形态)；只读不回写：
+    /// 文件不存在、坏JSON或结构不符均返回空列表(与LoadAsync不同，不删除坏文件——回放不自愈)。
+    /// </summary>
+    public List<JsonElement> ReadHistory(string sessionId)
+    {
+        var result = new List<JsonElement>();
+        var path = GetPath(sessionId);
+        if (!File.Exists(path))
+            return result;
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            if (TryGetMessagesArray(doc.RootElement, out var messages))
+                result.AddRange(messages.EnumerateArray().Select(e => e.Clone())); //克隆脱离doc生命周期
+        }
+        catch (JsonException)
+        {
+            //坏档不回放不删除(留待LoadAsync读取时自愈)
+        }
+        return result;
+    }
+
+    //stateBag的提供者键名可能演进(现为InMemoryChatHistoryProvider)，取第一个含messages数组的提供者对象
+    private static bool TryGetMessagesArray(JsonElement root, out JsonElement messages)
+    {
+        messages = default;
+        if (root.ValueKind != JsonValueKind.Object ||
+            !root.TryGetProperty("stateBag", out var stateBag) ||
+            stateBag.ValueKind != JsonValueKind.Object)
+            return false;
+        foreach (var provider in stateBag.EnumerateObject())
+        {
+            if (provider.Value.ValueKind == JsonValueKind.Object &&
+                provider.Value.TryGetProperty("messages", out var candidate) &&
+                candidate.ValueKind == JsonValueKind.Array)
+            {
+                messages = candidate;
+                return true;
+            }
+        }
+        return false;
+    }
+
     private string GetPath(string sessionId)
     {
         //会话id约定为task-{guid}、task-{guid}-s{index}、pm-chat-{appId}；防御性替换非法文件名字符
@@ -128,3 +255,6 @@ internal sealed class SessionStore(string? directory = null)
         }
     }
 }
+
+/// <summary>归档会话条目：文件名(sessions目录内)与归档时间(ArchiveSession命名约定解析)</summary>
+internal sealed record ArchivedSession(string FileName, DateTime ArchivedAt);
