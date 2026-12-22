@@ -35,6 +35,7 @@ internal sealed class PMTools(ITaskStore tasks, Func<int?> currentAppProvider, D
         {
             Title = title,
             Description = description,
+            Summary = TaskSummary.FromGoal(description),
             Tag = tag,
             AppId = appId,
             DependsOn = dependsOn is null ? [] : [.. dependsOn],
@@ -57,6 +58,7 @@ internal sealed class PMTools(ITaskStore tasks, Func<int?> currentAppProvider, D
 
         task.Title = title;
         task.Description = description;
+        task.Summary = TaskSummary.FromGoal(description);
         await tasks.UpsertAsync(task, ct).ConfigureAwait(false);
         return ToView(task);
     }

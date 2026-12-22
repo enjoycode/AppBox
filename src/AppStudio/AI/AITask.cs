@@ -10,6 +10,10 @@ internal sealed class AITask
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Title { get; set; } = "";
 
+    /// <summary>卡片摘要(纯文本单行，≤200字，生成规则见TaskSummary)：随生命周期由管线更新——
+    /// Todo/Doing=目标、WaitingForHuman=问题、Done/Failed=结果，卡片标题下显示；旧任务可为空，视图按状态回退现算</summary>
+    public string? Summary { get; set; }
+
     /// <summary>任务说明(Markdown)：Feature=完整设计文档，BugFix=缺陷复现与期望；Plan即由其解析而来</summary>
     public string? Description { get; set; }
 

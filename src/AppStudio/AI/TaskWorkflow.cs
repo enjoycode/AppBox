@@ -104,6 +104,7 @@ internal sealed class TaskWorkflow(
                 task.Status = AITaskStatus.WaitingForHuman;
                 task.Reason = paused.Reason;
                 task.Question = paused.Question;
+                task.Summary = TaskSummary.FromText(paused.Question);
                 task.TouchedModels = [.. touched];
                 await tasks.UpsertAsync(task, CancellationToken.None).ConfigureAwait(false);
                 Report(task, $"待人工[{paused.Reason}]：{paused.Question}");
@@ -120,6 +121,7 @@ internal sealed class TaskWorkflow(
                 task.Status = AITaskStatus.WaitingForHuman;
                 task.Reason = WaitReason.Recovery;
                 task.Question = "执行期未处理异常：" + e.Message;
+                task.Summary = TaskSummary.FromText(task.Question);
                 task.TouchedModels = [.. touched];
                 await tasks.UpsertAsync(task, CancellationToken.None).ConfigureAwait(false);
                 Report(task, "异常待恢复：" + e.Message);
@@ -148,6 +150,7 @@ internal sealed class TaskWorkflow(
             {
                 task.Status = AITaskStatus.Failed;
                 task.Result = "重试次数耗尽";
+                task.Summary = TaskSummary.FromText(task.Result);
                 await SaveAsync().ConfigureAwait(false);
                 return task.Status;
             }
@@ -155,6 +158,7 @@ internal sealed class TaskWorkflow(
 
         task.Status = AITaskStatus.Doing;
         task.PendingAnswer = null; //回答已消费
+        task.Summary = TaskSummary.FromGoal(task.Description); //派工/重试/恢复统一入口：摘要回到目标，清陈旧的问题/结果摘要
         await SaveAsync().ConfigureAwait(false);
 
         //1) 规划：一律经编排专家，无旁路；简单需求自然一步
@@ -165,6 +169,7 @@ internal sealed class TaskWorkflow(
             {
                 task.Status = AITaskStatus.Failed;
                 task.Result = "Plan校验未通过(重发已尽)，请补充设计细节后重试";
+                task.Summary = TaskSummary.FromText(task.Result);
                 await SaveAsync().ConfigureAwait(false);
                 return task.Status;
             }
@@ -203,6 +208,7 @@ internal sealed class TaskWorkflow(
             {
                 task.Status = AITaskStatus.Failed;
                 task.Result = $"步骤{step.Index + 1}({string.Join(", ", step.TargetModels)})校验未过，中止";
+                task.Summary = TaskSummary.FromText(task.Result);
                 await SaveAsync().ConfigureAwait(false);
                 return task.Status;
             }
@@ -224,6 +230,7 @@ internal sealed class TaskWorkflow(
         task.Result = closing.Text;
         task.Reason = null;
         task.Question = null;
+        task.Summary = TaskSummary.FromText(closing.Text);
         await SaveAsync().ConfigureAwait(false);
         Report(task, "任务完成");
         return task.Status;

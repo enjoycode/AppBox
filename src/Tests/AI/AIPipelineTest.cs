@@ -196,6 +196,7 @@ internal class AIPipelineTest
             Assert.That(task.Plan, Has.Count.EqualTo(2));
             Assert.That(task.Plan!.All(s => s.Status == AITaskStatus.Done), Is.True);
             Assert.That(task.Result, Is.EqualTo("SUMMARY"));
+            Assert.That(task.Summary, Is.EqualTo("SUMMARY"), "Done摘要=收尾Result压平");
             Assert.That(_calls, Is.EqualTo(4), "plan1+步骤2+收尾1");
         });
         var reloaded = await _tasks.GetAsync(task.Id);
@@ -254,6 +255,7 @@ internal class AIPipelineTest
 
         Assert.That(await _workflow.RunAsync(task, default), Is.EqualTo(AITaskStatus.Failed));
         Assert.That(task.Result, Does.Contain("重试次数耗尽"));
+        Assert.That(task.Summary, Is.EqualTo("重试次数耗尽"), "Failed摘要=Result压平");
         Assert.That(_calls, Is.EqualTo(0));
     }
 
@@ -267,6 +269,7 @@ internal class AIPipelineTest
         Assert.That(await _workflow.RunAsync(task, default), Is.EqualTo(AITaskStatus.WaitingForHuman));
         Assert.That(task.Reason, Is.EqualTo(WaitReason.Recovery));
         Assert.That(task.Question, Does.Contain("boom"));
+        Assert.That(task.Summary, Does.Contain("boom"), "待人工摘要=问题压平");
     }
 
     [Test]
@@ -315,6 +318,62 @@ internal class AIPipelineTest
 
         var status = await _workflow.RunAsync(task, cts.Token);
         Assert.That(status, Is.EqualTo(AITaskStatus.Todo), "取消路径不回写覆盖看板状态");
+    }
+
+    #endregion
+
+    #region ====TaskSummary卡片摘要====
+
+    [Test]
+    public void Summary_FromGoal_ExtractsSectionOnly()
+    {
+        var doc = """
+        # 目标
+        实现**库存管理**的基础数据结构，是后续卡的前置依赖。
+
+        | 模型 | 类型 |
+        |------|------|
+
+        ## 目标模型清单
+        - Product(Entity)
+
+        ## 命名规范
+        - 大驼峰
+        """;
+        Assert.That(TaskSummary.FromGoal(doc), Is.EqualTo("实现库存管理的基础数据结构，是后续卡的前置依赖。"));
+    }
+
+    [Test]
+    public void Summary_FromGoal_EmptyWithoutGoalSection()
+    {
+        Assert.That(TaskSummary.FromGoal("## 复现步骤\n- 打开页面"), Is.Empty, "BugFix文档无目标小节保持空白");
+    }
+
+    [Test]
+    public void Summary_FromText_SkipsNoiseAndTruncates()
+    {
+        var text = "```\n忽略\n```\n| a | b |\n|---|---|\n" + string.Concat(Enumerable.Repeat("长", 300));
+        var result = TaskSummary.FromText(text);
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Length, Is.EqualTo(TaskSummary.MaxLength + 1), "截断至上限+省略号");
+            Assert.That(result.EndsWith("…"), Is.True);
+            Assert.That(result, Does.Not.Contain("|"), "表格行不入摘要");
+            Assert.That(result, Does.Not.Contain("忽略"), "围栏内容不入摘要");
+        });
+    }
+
+    [Test]
+    public void Summary_For_SelectsByStatus()
+    {
+        var task = new AITask { Description = "# 目标\n目标内容" };
+        Assert.That(TaskSummary.For(task), Is.EqualTo("目标内容"), "Todo取目标");
+        task.Status = AITaskStatus.WaitingForHuman;
+        task.Question = "**问题**正文";
+        Assert.That(TaskSummary.For(task), Is.EqualTo("问题正文"), "待人工取问题");
+        task.Status = AITaskStatus.Done;
+        task.Result = "## 结果\n结果正文";
+        Assert.That(TaskSummary.For(task), Is.EqualTo("结果正文"), "Done取结果");
     }
 
     #endregion

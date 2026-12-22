@@ -8,7 +8,7 @@ using PixUI.Markdown;
 namespace AppBoxDesign.AI;
 
 /// <summary>
-/// AI任务看板(宿主：AI Designer上栏)：五列=AITaskStatus五态；卡片含Tag色彩/Attempt/描述摘要/Plan进度；
+/// AI任务看板(宿主：AI Designer上栏)：五列=AITaskStatus五态；卡片含Tag色彩/Attempt/卡片摘要(Summary字段，空则按状态回退现算)/Plan进度；
 /// 拖拽=状态机白名单(OnAllowDrag禁拖Done；OnAllowDrop按矩阵+DependsOn门控，非法回弹)；
 /// CardMoved经ITaskStore.UpsertAsync回写(存储是唯一真相，异常Reload还原)；
 /// 同列重排v1不持久化(Reload还原)；Changed事件经SynchronizationContext编组回UI线程刷新。
@@ -177,6 +177,9 @@ internal sealed class TaskKanBanView : View
                     return;
             }
 
+            //拖卡转换(派工/取消/搁置/重试)统一把摘要复位为目标，清陈旧的问题/结果摘要；
+            //待人工→进行中走对话框不到此处，由ApplyResumeAsync单独复位
+            task.Summary = TaskSummary.FromGoal(task.Description);
             await _tasks.UpsertAsync(task);
         }
         catch (Exception e)
@@ -280,6 +283,7 @@ internal sealed class TaskKanBanView : View
         }
 
         task.Status = AITaskStatus.Doing;
+        task.Summary = TaskSummary.FromGoal(task.Description); //恢复即回目标显示(补Runner启动前的空窗)
         await _tasks.UpsertAsync(task);
     }
 
@@ -315,21 +319,20 @@ internal sealed class TaskKanBanView : View
         meta.Append("尝试 ").Append(task.Attempt).Append("/").Append(task.MaxAttempt);
         column.Children.Add(new Text(meta.ToString()) { FontSize = 11f, TextColor = Colors.Gray });
 
-        if (!string.IsNullOrWhiteSpace(task.Description))
-            column.Children.Add(new Text(FormatAppRefs(task.Description)) { FontSize = 11f, TextColor = Colors.Gray, MaxLines = 2 });
-
+        //摘要行：优先管线落盘的Summary字段，旧任务(空)按状态回退现算；待人工卡保留橙色"待处置·{原因}："前缀
+        var stored = task.Summary;
+        var summary = string.IsNullOrWhiteSpace(stored) ? TaskSummary.For(task) : stored;
         if (task.Status == AITaskStatus.WaitingForHuman)
         {
             var reasonLine = "待处置·" + Cn(task.Reason ?? WaitReason.Choice);
-            if (!string.IsNullOrWhiteSpace(task.Question))
-                reasonLine += "：" + FormatAppRefs(task.Question);
+            if (summary.Length > 0)
+                reasonLine += "：" + FormatAppRefs(summary);
             column.Children.Add(
                 new Text(reasonLine) { FontSize = 11f, TextColor = new Color(0xFFB26A00), MaxLines = 3 });
         }
-        else if (task.Status is AITaskStatus.Done or AITaskStatus.Failed && !string.IsNullOrWhiteSpace(task.Result))
-        {
-            column.Children.Add(new Text(FormatAppRefs(task.Result)) { FontSize = 11f, TextColor = Colors.Gray, MaxLines = 2 });
-        }
+        else if (summary.Length > 0)
+            column.Children.Add(new Text(FormatAppRefs(summary))
+                { FontSize = 11f, TextColor = Colors.Gray, MaxLines = 2 });
 
         if (task.Status == AITaskStatus.Todo &&
             !TaskTransitions.DependenciesSatisfied(task, _snapshot, out var missing))
