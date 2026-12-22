@@ -38,6 +38,8 @@ internal static class AIRuntime
             if (Runner is not null)
                 return;
             var designStore = (DesignStore)context.DesignUIService;
+            //UI线程上下文：Initialize由AIDesignerCommand在UI线程调用，捕获供专家创建脚本编组DesignTree挂载
+            TreeMount.UiContext = SynchronizationContext.Current;
             _ = Providers; //复用配置面可能已建的注册表(用户先在Settings里配过提供者则无损接管)
             Sessions = new SessionStore();
             Tasks = new JsonTaskStore();
@@ -83,6 +85,7 @@ internal static class AIRuntime
             }
             finally
             {
+                TreeMount.UiContext = null; //停机清理：防止关闭后经陈旧上下文编组
                 Runner = null;
                 Workflow = null;
                 Factory = null;

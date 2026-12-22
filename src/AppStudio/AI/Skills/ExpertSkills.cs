@@ -32,6 +32,28 @@ internal static class DocOps
     }
 }
 
+/// <summary>四个create_*脚本共用：ModelCreator.Make返回后按新建对话框同款路径把新节点挂载至DesignTree(仅重定位父节点+插入，不展开不选中)</summary>
+internal static class TreeMount
+{
+    /// <summary>UI线程上下文：AIRuntime.Initialize接线时捕获(AIDesignerCommand在UI线程调用)；无头接线为null，跳过挂载</summary>
+    internal static SynchronizationContext? UiContext { get; set; }
+
+    public static void Mount(DesignContext ctx, NewNodeResult result)
+    {
+        var ui = UiContext;
+        if (ui is null)
+            return; //无头/测试接线：模型层已生效，跳过UI挂载
+        var store = (DesignStore)ctx.DesignUIService;
+        ui.Post(_ =>
+        {
+            //与新建对话框同款第一步：UI控制器中重新定位父节点(自动签出可能已重载父节点)
+            result.ResolveToTree(store);
+            //仅插入：不展开不选中，避免抢占当前设计器焦点
+            store.TreeController.InsertNode(result.NewNode, result.ParentNode, result.InsertIndex, false);
+        }, null);
+    }
+}
+
 /// <summary>实体结构操作：create_entity/add_field/add_ref/add_set/find_relationships。互引实体须在本步批次内先建成后再接线</summary>
 internal sealed class EntityModelOpsSkill(DesignContext ctx)
     : AgentClassSkill<EntityModelOpsSkill>(SkillArguments.Lenient)
@@ -50,8 +72,9 @@ internal sealed class EntityModelOpsSkill(DesignContext ctx)
     public async Task<string> CreateEntity([Description("应用ID")] int appId, [Description("实体名")] string name)
     {
         var root = ModelLookup.GetRoot(ctx, appId, ModelType.Entity);
-        await ModelCreator.Make(ctx, ModelType.Entity, id => new EntityModel(id, name),
+        var created = await ModelCreator.Make(ctx, ModelType.Entity, id => new EntityModel(id, name),
             root.Type, root.Id, name, _ => null);
+        TreeMount.Mount(ctx, created);
         var node = ModelLookup.Find(ctx, appId, ModelType.Entity, name)!;
         AgentRunGates.RecordModel(node.Model.Id);
         return $"CREATED entity modelId={node.Model.Id}";
@@ -182,8 +205,9 @@ internal sealed class EnumModelOpsSkill(DesignContext ctx) : AgentClassSkill<Enu
         string items)
     {
         var root = ModelLookup.GetRoot(ctx, appId, ModelType.Enum);
-        await ModelCreator.Make(ctx, ModelType.Enum, id => new EnumModel(id, name),
+        var created = await ModelCreator.Make(ctx, ModelType.Enum, id => new EnumModel(id, name),
             root.Type, root.Id, name, _ => null);
+        TreeMount.Mount(ctx, created);
         var node = ModelLookup.Find(ctx, appId, ModelType.Enum, name)!;
         var model = (EnumModel)node.Model;
         var next = 1;
@@ -252,8 +276,9 @@ internal sealed class ServiceModelOpsSkill(DesignContext ctx)
         var root = ModelLookup.GetRoot(ctx, appId, ModelType.Service);
         var template = "public sealed class " + name + Environment.NewLine +
                        "{" + Environment.NewLine + "}";
-        await ModelCreator.Make(ctx, ModelType.Service, id => new ServiceModel(id, name),
+        var created = await ModelCreator.Make(ctx, ModelType.Service, id => new ServiceModel(id, name),
             root.Type, root.Id, name, _ => template);
+        TreeMount.Mount(ctx, created);
         var node = ModelLookup.Find(ctx, appId, ModelType.Service, name)!;
         AgentRunGates.RecordModel(node.Model.Id);
         return $"CREATED service modelId={node.Model.Id}";
@@ -307,9 +332,10 @@ internal sealed class ViewModelOpsSkill(DesignContext ctx) : AgentClassSkill<Vie
         [Description("是否Live视图，默认false")] bool isLive = false)
     {
         var root = ModelLookup.GetRoot(ctx, appId, ModelType.View);
-        await ModelCreator.Make(ctx, ModelType.View,
+        var created = await ModelCreator.Make(ctx, ModelType.View,
             id => isLive ? new ViewModel(id, name, ViewModelType.PixUILiveView) : new ViewModel(id, name),
             root.Type, root.Id, name, _ => null);
+        TreeMount.Mount(ctx, created);
         var node = ModelLookup.Find(ctx, appId, ModelType.View, name)!;
         AgentRunGates.RecordModel(node.Model.Id);
         return $"CREATED view modelId={node.Model.Id} live={isLive}";
