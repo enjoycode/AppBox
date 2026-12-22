@@ -18,6 +18,17 @@ internal static class DocOps
         return text.ToString();
     }
 
+    /// <summary>取模型文档的语法根：复用Workspace虚拟文档已解析的树(免「读文本+重解析」双份开销)；
+    /// 文档缺失抛「找不到模型代码文档」(与ReadAsync同语义)</summary>
+    public static async Task<SyntaxNode> SyntaxRootAsync(DesignContext ctx, ModelNode node)
+    {
+        var doc = ctx.Workspace.CurrentSolution.GetDocument(node.RoslynDocumentId)
+                  ?? throw new Exception("找不到模型代码文档: " + node.Model.Name);
+        var tree = await doc.GetSyntaxTreeAsync()
+                   ?? throw new Exception("模型代码文档树缺失: " + node.Model.Name);
+        return tree.GetRoot();
+    }
+
     public static async Task WriteAsync(DesignContext ctx, ModelNode node, string newCode, bool refreshServiceProxy)
     {
         var doc = ctx.Workspace.CurrentSolution.GetDocument(node.RoslynDocumentId)
@@ -431,11 +442,8 @@ internal sealed class ServiceModelOpsSkill(DesignContext ctx)
         var node = ModelLookup.Find(ctx, appId, ModelType.Service, serviceName);
         if (node is null)
             return "NOT_FOUND service " + serviceName;
-        var text = await DocOps.ReadAsync(ctx, node);
-        var hits = text.Split(new string[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries)
-            .Where(l => l.TrimStart().StartsWith("public ", StringComparison.Ordinal) &&
-                        l.Contains("(", StringComparison.Ordinal)).ToList();
-        return hits.Count == 0 ? "(no methods)" : string.Join(Environment.NewLine, hits.Select(h => h.Trim()));
+        var root = await DocOps.SyntaxRootAsync(ctx, node);
+        return DocSyntax.MethodSignatures(root);
     }
 }
 

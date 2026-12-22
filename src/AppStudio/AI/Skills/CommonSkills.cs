@@ -2,6 +2,9 @@ using System.ComponentModel;
 using System.Text;
 using AppBoxCore;
 using Microsoft.Agents.AI;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace AppBoxDesign.AI;
 
@@ -51,17 +54,55 @@ internal static class ModelLookup
     }
 }
 
-/// <summary>模型定位与引用面查询(只读)：find_model/list_models/find_referenced_by</summary>
+/// <summary>代码文档语义扫描(CommonModelSearch查询脚本与ServiceModelOps.list_methods共用)：
+/// Roslyn解析C#风格伪代码提取方法签名；解析器容忍语法错误(有错仍成树)</summary>
+internal static class DocSyntax
+{
+    /// <summary>语法树入口：从已解析的语法根提取全部方法的完整声明签名(修饰符+返回类型+方法名+参数列表，多行压单行)，每行一个</summary>
+    public static string MethodSignatures(SyntaxNode root)
+    {
+        var sigs = root.DescendantNodes()
+            .OfType<MethodDeclarationSyntax>()
+            .Select(SignatureOf)
+            .ToList();
+        return sigs.Count == 0 ? "(no methods)" : string.Join(Environment.NewLine, sigs);
+    }
+
+    /// <summary>文本入口：先解析再扫描(单测与纯文本场景用)</summary>
+    public static string MethodSignatures(string code) =>
+        MethodSignatures(CSharpSyntaxTree.ParseText(code).GetCompilationUnitRoot());
+
+    private static string SignatureOf(MethodDeclarationSyntax m)
+    {
+        var parameters = string.Join(", ", m.ParameterList.Parameters.Select(p => Flatten(p.ToString())));
+        var sig = string.Join(" ", new[]
+        {
+            string.Join(" ", m.Modifiers.Select(t => t.Text)),
+            m.ReturnType.ToString(),
+            m.Identifier.Text + "(" + parameters + ")",
+        });
+        return Flatten(sig) + ";";
+    }
+
+    /// <summary>换行与缩进压为单空格(多行返回类型/参数列表)</summary>
+    private static string Flatten(string s) =>
+        string.Join(" ", s.Split(new[] { "\r", "\n" }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(t => t.Trim())
+            .Where(t => t.Length > 0));
+}
+
+/// <summary>模型定位与引用面查询(只读)：find_model/list_models/find_referenced_by/list_service_methods/list_entity_fields</summary>
 internal sealed class CommonModelSearchSkill(DesignContext ctx)
     : AgentClassSkill<CommonModelSearchSkill>(SkillArguments.Lenient)
 {
     public override AgentSkillFrontmatter Frontmatter { get; } =
         new("common-model-search",
-            "AppBox模型定位与引用查询：find_model查存在性、list_models列同类模型、find_referenced_by查实体引用来源。Use when locating models or judging impact scope.");
+            "AppBox模型定位与引用查询：find_model查存在性、list_models列同类模型、find_referenced_by查实体引用来源、list_service_methods查服务方法签名、list_entity_fields查实体成员。Use when locating models or judging impact scope.");
 
     protected override string Instructions =>
         "写任何模型前先find_model判存在(新建还是修改的分水岭)；评估改动影响面用find_referenced_by；" +
-        "modelType取Entity/Service/View/Workflow/Enum/Permission/Report/DataStore，模型名为应用内唯一名，大小写敏感。";
+        "modelType取Entity/Service/View/Workflow/Enum/Permission/Report/DataStore，模型名为应用内唯一名，大小写敏感；" +
+        "引用服务方法或实体字段前必先经list_service_methods/list_entity_fields核对真实签名——勿凭记忆或常见命名臆造。";
 
     [AgentSkillScript("find_model")]
     public string FindModel([Description("应用ID")] int appId,
@@ -98,6 +139,69 @@ internal sealed class CommonModelSearchSkill(DesignContext ctx)
         var refs = ModelLookup.FindReferencers(ctx, appId, node.Model.Id);
         return refs.Count == 0 ? "(no references)" : string.Join(Environment.NewLine, refs);
     }
+
+    [AgentSkillScript("list_service_methods")]
+    public async Task<string> ListServiceMethods([Description("应用ID")] int appId,
+        [Description("服务名")] string serviceName)
+    {
+        var node = ModelLookup.Find(ctx, appId, ModelType.Service, serviceName);
+        if (node is null)
+            return "NOT_FOUND service " + serviceName;
+        try
+        {
+            var root = await DocOps.SyntaxRootAsync(ctx, node);
+            return DocSyntax.MethodSignatures(root);
+        }
+        catch (Exception ex)
+        {
+            return "DOC_MISSING service " + serviceName + ": " + ex.Message +
+                   "(半成品/损坏记录：请先修复代码文档，再重试本查询)";
+        }
+    }
+
+    [AgentSkillScript("list_entity_fields")]
+    public string ListEntityFields([Description("应用ID")] int appId,
+        [Description("实体名")] string entityName)
+    {
+        var node = ModelLookup.Find(ctx, appId, ModelType.Entity, entityName);
+        if (node is null)
+            return "NOT_FOUND entity " + entityName;
+        var model = (EntityModel)node.Model;
+        if (model.Members.Count == 0)
+            return "(no members)";
+        var entityNames = ModelLookup.GetRoot(ctx, appId, ModelType.Entity).GetAllModelNodes()
+            .ToDictionary(n => (long)n.Model.Id, n => n.Model.Name);
+        var enumNames = ModelLookup.GetRoot(ctx, appId, ModelType.Enum).GetAllModelNodes()
+            .ToDictionary(n => (long)n.Model.Id, n => n.Model.Name);
+        var sb = new StringBuilder();
+        foreach (var m in model.Members)
+        {
+            switch (m)
+            {
+                case EntityFieldMember f:
+                    var typeName = f.FieldType.ToString();
+                    if (f.FieldType == EntityFieldType.Enum && f.EnumModelId is { } enumId &&
+                        enumNames.TryGetValue((long)enumId, out var enumName))
+                        typeName += "(" + enumName + ")";
+                    sb.AppendLine($"{f.Name}: {typeName}{(f.AllowNull ? "?" : "")}{(f.IsPrimaryKey ? " PK" : "")}");
+                    break;
+                case EntityRefMember r:
+                    sb.AppendLine($"{r.Name}: ref {DescribeRefs(r.RefModelIds, entityNames)}");
+                    break;
+                case EntitySetMember s:
+                    sb.AppendLine($"{s.Name}: set of {DescribeRefs([s.RefModelId], entityNames)}");
+                    break;
+                default:
+                    sb.AppendLine($"{m.Name}: {m.Type}");
+                    break;
+            }
+        }
+
+        return sb.ToString();
+    }
+
+    private static string DescribeRefs(IEnumerable<long> ids, Dictionary<long, string> names) =>
+        string.Join(",", ids.Select(id => names.TryGetValue(id, out var n) ? n : id.ToString()));
 }
 
 /// <summary>Roslyn诊断批校验(只读)：get_model_problems——校验闭环的唯一入口</summary>

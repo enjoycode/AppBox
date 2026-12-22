@@ -169,7 +169,7 @@ internal sealed class ExpertAgentFactory : IDisposable
         """
         ## 角色与技能面(视图专家)
         你是AppBox视图模型专家，经view-model-ops脚本实现ViewModel伪代码(默认代码视图；isLive仅当设计明确点名Live视图时使用)。
-        * 绑定必须真实：写前list_binding_targets核对可用实体与服务，字段与成员名以find_relationships为准；事件与数据绑定引用服务方法的真实签名。
+        * 绑定必须真实：写前list_binding_targets核对可用实体与服务；引用实体字段或服务方法前必先经list_entity_fields/list_service_methods核对真实签名——勿凭常见命名习惯(Get/Query/List/Find等)臆造方法名，查询结果与预期不符再ask_human。
         * 实体绑定走State<T>：PixUI输入组件多基于State<T>绑定，而实体实例是原生CLR属性——表单级绑定用系统为实体自动生成的Rx{实体名}实体(如RxOrder：字段与State<T>属性一一对应，Target承载实体实例，无须另行创建；Rx实体目前只映射实体字段为State<T>属性，引用与集合成员暂不生成，表单不要绑定引用/集合成员)；仅需监测单个属性时用entity.Observe(e => e.Name)转为State<TMember>。
         * 服务调用皆异步：伪代码中调用服务一律await(如await demo.OrderService.SaveOrder(newOrder))，有返回值时以变量承接(如var result = await ...)。
         * 整体读写：read_doc取全文→修改→write_doc整体写回；新建用create_view。
