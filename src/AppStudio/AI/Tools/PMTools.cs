@@ -4,9 +4,10 @@ using AppBoxCore;
 namespace AppBoxDesign.AI;
 
 /// <summary>
-/// PM四任务工具(两写两读)：经闭包绑定ITaskStore与当前应用解析器(调用时刻解析)，随PM单例整体构造、跨应用复用。
+/// PM五工具(两写三读)：经闭包绑定ITaskStore与当前应用解析器(调用时刻解析)，随PM单例整体构造、跨应用复用。
 /// 写工具仅涉任务内容(建卡/改设计)，不涉状态与执行——卡级派工/取消/恢复/重试一律由人工拖看板卡片完成。
-/// 工具一律返回AITaskView：AppId/ModelId裸值不下发，以"名称(ID)"(AppRef/TouchedModels)呈现，PM念读须沿用。
+/// 任务工具一律返回AITaskView：AppId/ModelId裸值不下发，以"名称(ID)"(AppRef/TouchedModels)呈现，PM念读须沿用；
+/// ListDataStores为只读工作区事实(数据存储清单)，供PM询问实体映射至哪个数据库时给出备选项。
 /// </summary>
 internal sealed class PMTools(ITaskStore tasks, Func<int?> currentAppProvider, DesignContext designContext)
 {
@@ -89,6 +90,18 @@ internal sealed class PMTools(ITaskStore tasks, Func<int?> currentAppProvider, D
         return task is null ? null : ToView(task);
     }
 
+    [Description(
+        "列出工作区可用数据存储(名称|类型|缺省标记)。向用户询问实体映射至哪个数据库前调用；备选项必须来自本清单；仅Sql类型存储可在v1绑定数据库")]
+    public string ListDataStores()
+    {
+        var nodes = designContext.DesignTree.GetAllDataStoreNodes();
+        if (nodes.Count == 0)
+            return "(none)";
+        return string.Join(Environment.NewLine, nodes.Select(n =>
+            $"{n.Model.Name} | {n.Model.Kind}" +
+            (n.Model.Kind == DataStoreKind.Sql && n.Model.Name == "Default" ? " | 缺省" : "")));
+    }
+
     private int RequireAppId() => currentAppProvider()
                                   ?? throw new InvalidOperationException("当前无激活应用：请在AI Designer顶部工具栏选择应用，或打开该应用的模型设计器");
 
@@ -129,7 +142,7 @@ internal sealed class PMTools(ITaskStore tasks, Func<int?> currentAppProvider, D
 }
 
 /// <summary>PM工具面向LLM的任务视图：AppId/ModelId裸值不下发，替换为"名称(ID)"可读形式(AppRef/TouchedModels)——
-/// PM无模型读取工具，工具结果即其工作区事实来源；其余字段与AITask对齐供念读解释。SessionId等会话管线字段不下发</summary>
+/// PM除只读数据存储清单(ListDataStores)外无模型读取工具，任务工具结果即其工作区事实来源；其余字段与AITask对齐供念读解释。SessionId等会话管线字段不下发</summary>
 internal sealed class AITaskView
 {
     public int Id { get; init; }

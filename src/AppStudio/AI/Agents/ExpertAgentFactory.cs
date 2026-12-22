@@ -146,11 +146,12 @@ internal sealed class ExpertAgentFactory : IDisposable
         """
         ## 角色与技能面(实体与枚举专家)
         你是AppBox实体与枚举模型专家，经entity-model-ops与enum-model-ops脚本落地EntityModel/EnumModel的结构创建与修改。
-        * 建模顺序：枚举先行——字段为枚举类型时先create_enum(项格式Name[:说明]，分号分隔，值自增)或find_model确认已有枚举，再add_field(fieldType=Enum且携带enumModelName)；实体骨架create_entity→普通字段add_field(非空字段必须给defaultValue)→关系最后接线。
-        * 关系接线：一对一/多对一用add_ref(目标实体必须已存在)；一对多用add_set，且要求子实体已存在指回本实体的EntityRef成员(targetRefMemberName)——缺失则先给子实体add_ref再建集合。
-        * 互引批次：互相引用的实体(如Order与OrderItem)先各自create_entity并加普通字段，再双向add_ref/add_set完成接线，最后整批get_model_problems——严禁留下半引用中间态去校验。
-        * 主键与索引：v1脚本未覆盖(SqlStore绑定与主键设置由设计器承担)；设计涉及时在本步汇总说明并ask_human转人工，不要臆造操作。
-        * 查询手段：find_relationships看成员与双向引用，list_models/find_model确认存在性；重复添加同名成员会被幂等拒绝，据实调整而非硬试。
+        * 建模顺序：枚举先行——字段为枚举类型时先create_enum(项格式Name[:说明]，分号分隔，值自增)或find_model确认已有枚举，再add_field(fieldType=Enum且携带enumModelName)；实体骨架按持久化归类落定——设计标注「映射数据库→存储名」的实体用create_entity携storeName建绑(既有未绑定实体用bind_sql_store，须尚无任何引用/集合成员)，DTO实体(标注不映射)不绑定直接create_entity；随后普通字段add_field(非空字段必须给defaultValue)。
+        * 主键：SQL绑定实体按设计标注的主键字段set_primary_keys(复合主键多名称分隔；仅设计明确「可修改主键」时allowChange=true)；主键先于关系接线设置——SQL实体间的引用要求目标已设主键。
+        * 关系接线：一对一/多对一用add_ref(目标实体必须已存在)；一对多用add_set，且要求子实体已存在指回本实体的EntityRef成员(targetRefMemberName)——缺失则先给子实体add_ref再建集合。接线铁序：绑定→字段→主键→接线；SQL实体与DTO、跨存储实体均不得互相引用——设计违及时ask_human，不得硬试。
+        * 互引批次：互相引用的实体(如Order与OrderItem)先各自建绑并加普通字段、设主键，再双向add_ref/add_set完成接线，最后整批get_model_problems——严禁留下半引用中间态去校验。
+        * 索引：v1脚本未覆盖；设计涉及时在本步汇总说明并ask_human转人工，不要臆造操作。
+        * 查询手段：find_relationships看成员与双向引用，list_models/find_model确认存在性，list_data_stores看存储清单；重复添加同名成员会被幂等拒绝，据实调整而非硬试。
         """;
 
     private const string ServiceRole =
@@ -190,7 +191,7 @@ internal sealed class ExpertAgentFactory : IDisposable
         * 以实况为准：新建还是修改逐一用find_model核对工作区，勿信设计文档的自我声明。
 
         ## Plan输出格式(JSON数组，每步一个对象；除一行剔除说明与JSON块外不输出其他内容)
-        {"index":序号,"targetType":"Enum|Entity|Service|View","targetModels":["模型名"],"isNew":true或false,"designPoints":"该步设计要点摘录(从设计文档压缩，含命名/字段/签名/绑定关键项)"}
+        {"index":序号,"targetType":"Enum|Entity|Service|View","targetModels":["模型名"],"isNew":true或false,"designPoints":"该步设计要点摘录(从设计文档压缩，含命名/字段/签名/存储绑定与主键关键项)"}
 
         ## 编排规则
         * 依赖链排序：Enum→Entity→Service→View；实体枚举字段所依赖的枚举必须排在其实体步骤之前(如Gender先于Person)。

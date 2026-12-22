@@ -54,30 +54,51 @@ internal static class TreeMount
     }
 }
 
-/// <summary>实体结构操作：create_entity/add_field/add_ref/add_set/find_relationships。互引实体须在本步批次内先建成后再接线</summary>
+/// <summary>实体结构操作：create_entity(可携storeName建绑)/add_field/add_ref/add_set/bind_sql_store/set_primary_keys/find_relationships。互引实体须在本步批次内先建成后再接线；持久化实体须先绑后接线</summary>
 internal sealed class EntityModelOpsSkill(DesignContext ctx)
     : AgentClassSkill<EntityModelOpsSkill>(SkillArguments.Lenient)
 {
     public override AgentSkillFrontmatter Frontmatter { get; } =
         new("entity-model-ops",
-            "AppBox实体结构操作脚本：create_entity/add_field/add_ref/add_set/find_relationships，写入即保存并再生代码文档；实体枚举字段所需枚举先用enum-model-ops创建。Use when creating or modifying EntityModel structure.");
+            "AppBox实体结构操作脚本：create_entity(可携storeName建绑)/add_field/add_ref/add_set/bind_sql_store/set_primary_keys/find_relationships，写入即保存并再生代码文档；实体枚举字段所需枚举先用enum-model-ops创建。Use when creating or modifying EntityModel structure.");
 
     protected override string Instructions =>
         "顺序纪律：互引实体(如Order与OrderItem)先各自create_entity并加普通字段，再互相add_ref/add_set完成接线；" +
         "同批全部写完后统一调get_model_problems，中间态不校验；幂等：先find_relationships，已存在的成员不重复添加；" +
         "fieldType取EntityFieldType枚举名(Int32/String/Boolean/DateTime/Decimal/Guid/Binary/Enum等)；成员名遵守标识符规则；" +
-        "枚举字段纪律：fieldType为Enum时先create_enum(或find_model确认已有枚举)，再add_field携带enumModelName引用之。";
+        "枚举字段纪律：fieldType为Enum时先create_enum(或find_model确认已有枚举)，再add_field携带enumModelName引用之。" +
+        "持久化顺序铁律：绑定(create_entity携storeName或bind_sql_store)→字段→set_primary_keys→add_ref/add_set；" +
+        "仅Sql存储可绑，表名前缀自动取应用名；已绑定同存储为no-op，换绑或已有引用/集合成员后再绑会被拒绝，据实调整。";
 
     [AgentSkillScript("create_entity")]
-    public async Task<string> CreateEntity([Description("应用ID")] int appId, [Description("实体名")] string name)
+    public async Task<string> CreateEntity([Description("应用ID")] int appId, [Description("实体名")] string name,
+        [Description("绑定的数据存储名(仅Sql类型；缺省不绑定=DTO实体)")]
+        string? storeName = null)
     {
+        DataStoreModel? store = null;
+        string? tablePrefix = null;
+        if (!string.IsNullOrEmpty(storeName))
+        {
+            var storeError = ResolveSqlStore(appId, storeName, out store, out tablePrefix);
+            if (storeError is not null)
+                return storeError;
+        }
+
         var root = ModelLookup.GetRoot(ctx, appId, ModelType.Entity);
-        var created = await ModelCreator.Make(ctx, ModelType.Entity, id => new EntityModel(id, name),
+        var created = await ModelCreator.Make(ctx, ModelType.Entity, id =>
+            {
+                var entity = new EntityModel(id, name);
+                if (store is not null)
+                    entity.BindToSqlStore(store.Id, tablePrefix);
+                return entity;
+            },
             root.Type, root.Id, name, _ => null);
         TreeMount.Mount(ctx, created);
         var node = ModelLookup.Find(ctx, appId, ModelType.Entity, name)!;
         AgentRunGates.RecordModel(node.Model.Id);
-        return $"CREATED entity modelId={node.Model.Id}";
+        return store is null
+            ? $"CREATED entity modelId={node.Model.Id}"
+            : $"CREATED entity modelId={node.Model.Id} store={storeName}";
     }
 
     [AgentSkillScript("add_field")]
@@ -184,9 +205,106 @@ internal sealed class EntityModelOpsSkill(DesignContext ctx)
         return sb.ToString();
     }
 
+    [AgentSkillScript("bind_sql_store")]
+    public async Task<string> BindSqlStore([Description("应用ID")] int appId,
+        [Description("实体名")] string entityName,
+        [Description("数据存储名(仅Sql类型)")] string storeName)
+    {
+        var node = await ModelLookup.EnsureCheckedOut(ctx, appId, ModelType.Entity, entityName);
+        var model = (EntityModel)node.Model;
+        var storeError = ResolveSqlStore(appId, storeName, out var store, out var tablePrefix);
+        if (storeError is not null)
+            return storeError;
+        if (model.StoreOptions is not null)
+            return model.SqlStoreOptions!.StoreModelId == store!.Id
+                ? $"ALREADY_BOUND entity {entityName} -> {storeName} (no-op)"
+                : $"ERROR: 实体 {entityName} 已绑定其他数据存储(v1不支持换绑)";
+        if (model.Members.Any(m => m.Type is EntityMemberType.EntityRef or EntityMemberType.EntitySet))
+            return "ERROR: 实体 " + entityName +
+                   " 已有引用/集合成员(DTO导航属性无外键，不可后绑)；请建绑后再接线关系";
+        model.BindToSqlStore(store!.Id, tablePrefix);
+        await node.SaveAsync(null);
+        await ctx.UpdateModelDocumentAsync(node);
+        AgentRunGates.RecordModel(model.Id);
+        return $"BOUND entity {entityName} -> {storeName} tablePrefix={tablePrefix}";
+    }
+
+    [AgentSkillScript("set_primary_keys")]
+    public async Task<string> SetPrimaryKeys([Description("应用ID")] int appId,
+        [Description("实体名")] string entityName,
+        [Description("主键字段名列表，逗号或分号分隔(须为已存在的EntityField成员)")]
+        string pkMemberNames,
+        [Description("主键是否允许修改(关联跟踪成员)，仅设计明确要求时传true")]
+        bool allowChange = false)
+    {
+        var node = await ModelLookup.EnsureCheckedOut(ctx, appId, ModelType.Entity, entityName);
+        var model = (EntityModel)node.Model;
+        var options = model.SqlStoreOptions;
+        if (options is null)
+            return "ERROR: 实体 " + entityName + " 尚未绑定Sql数据存储，请先绑定(create_entity携storeName或bind_sql_store)";
+        var names = SplitNames(pkMemberNames).ToList();
+        if (names.Count == 0)
+            return "ERROR: 主键字段名列表为空";
+        if (names.Count != names.Distinct(StringComparer.Ordinal).Count())
+            return "ERROR: 主键字段名重复: " + pkMemberNames;
+        var pks = new List<PrimaryKeyField>();
+        foreach (var name in names)
+        {
+            var member = model.GetMember(name, false)
+                         ?? throw new Exception("主键字段不存在: " + entityName + "." + name);
+            if (member.Type != EntityMemberType.EntityField)
+                return "ERROR: 主键仅支持EntityField成员: " + name + " 类型为 " + member.Type;
+            pks.Add(new PrimaryKeyField(member.MemberId, allowChange));
+        }
+
+        if (options.HasPrimaryKeys && options.PrimaryKeys.Length == pks.Count)
+        {
+            var same = true;
+            for (var i = 0; i < pks.Count; i++)
+                if (options.PrimaryKeys[i].MemberId != pks[i].MemberId ||
+                    options.PrimaryKeys[i].AllowChange != pks[i].AllowChange)
+                    same = false;
+            if (same)
+                return $"ALREADY_SET primary keys of {entityName} (no-op)";
+        }
+
+        ChangePrimaryKeys.Execute(node, pks.ToArray());
+        await node.SaveAsync(null);
+        await ctx.UpdateModelDocumentAsync(node);
+        AgentRunGates.RecordModel(model.Id);
+        return "SET primary keys of " + entityName + ": " + string.Join(", ", names) +
+               (allowChange ? " (allowChange)" : "");
+    }
+
     private static IEnumerable<string> SplitNames(string csv) =>
         csv.Split(new string[] { ",", ";", " " },
             StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    /// <summary>按名解析Sql存储；成功返回null并输出存储模型与表名前缀(应用名+点，与设计器新建对话框同款)</summary>
+    private string? ResolveSqlStore(int appId, string storeName, out DataStoreModel? store, out string? tablePrefix)
+    {
+        store = null;
+        tablePrefix = null;
+        var stores = ctx.DesignTree.GetAllDataStoreNodes();
+        var node = stores.FirstOrDefault(n => string.Equals(n.Model.Name, storeName, StringComparison.Ordinal));
+        if (node is null)
+            return "ERROR: 数据存储不存在: " + storeName + " (可用: " + ListDataStoreNames() + ")";
+        if (node.Model.Kind != DataStoreKind.Sql)
+            return "ERROR: 仅Sql类型存储可绑定实体，存储 " + storeName + " 类型为 " + node.Model.Kind;
+        var appNode = ctx.DesignTree.FindApplicationNode(appId)
+                      ?? throw new Exception("找不到应用: " + appId);
+        store = node.Model;
+        tablePrefix = appNode.Model.Name + ".";
+        return null;
+    }
+
+    private string ListDataStoreNames()
+    {
+        var nodes = ctx.DesignTree.GetAllDataStoreNodes();
+        return nodes.Count == 0
+            ? "(none)"
+            : string.Join(", ", nodes.Select(n => n.Model.Name));
+    }
 }
 
 /// <summary>枚举模型操作：create_enum/add_item/list_items</summary>

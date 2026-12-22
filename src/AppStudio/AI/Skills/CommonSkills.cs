@@ -145,16 +145,16 @@ internal sealed class CommonProblemsSkill(DesignContext ctx)
     }
 }
 
-/// <summary>工作区与设计树概览(只读)：design_tree_overview/list_pending_changes</summary>
+/// <summary>工作区与设计树概览(只读)：design_tree_overview/list_pending_changes/list_data_stores</summary>
 internal sealed class CommonWorkspaceSkill(DesignContext ctx)
     : AgentClassSkill<CommonWorkspaceSkill>(SkillArguments.Lenient)
 {
     public override AgentSkillFrontmatter Frontmatter { get; } =
         new("common-workspace",
-            "设计工作区概览：design_tree_overview按类型列应用内模型清单、list_pending_changes查看未保存变更集。Use when surveying app structure or pending changes.");
+            "设计工作区概览：design_tree_overview按类型列应用内模型清单、list_data_stores列可用数据存储、list_pending_changes查看未保存变更集。Use when surveying app structure, data stores or pending changes.");
 
     protected override string Instructions =>
-        "开始规划或收尾复核时可查全貌；list_pending_changes反映本会话已写入但尚未签入的模型(技能脚本写入即刻进暂存区，用户负责最终保存/签入)。";
+        "开始规划或收尾复核时可查全貌；list_pending_changes反映本会话已写入但尚未签入的模型(技能脚本写入即刻进暂存区，用户负责最终保存/签入)；list_data_stores列全局数据存储(名称|类型|缺省标记)——实体映射数据库的备选项须来自该清单。";
 
     [AgentSkillScript("design_tree_overview")]
     public string DesignTreeOverview([Description("应用ID")] int appId)
@@ -183,6 +183,17 @@ internal sealed class CommonWorkspaceSkill(DesignContext ctx)
         foreach (var c in changes)
             sb.AppendLine($"{c.ChangeType} | {c.DisplayType} | {c.DisplayName}");
         return sb.ToString();
+    }
+
+    [AgentSkillScript("list_data_stores")]
+    public string ListDataStores()
+    {
+        var nodes = ctx.DesignTree.GetAllDataStoreNodes();
+        if (nodes.Count == 0)
+            return "(none)";
+        return string.Join(Environment.NewLine, nodes.Select(n =>
+            $"{n.Model.Name} | {n.Model.Kind}" +
+            (n.Model.Kind == DataStoreKind.Sql && n.Model.Name == "Default" ? " | 缺省" : "")));
     }
 }
 
