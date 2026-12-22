@@ -52,6 +52,7 @@ internal sealed class TaskKanBanView : View
         _controller.OnAllowDrag = t => t.Status != AITaskStatus.Done;
         _controller.OnAllowDrop = CanDrop;
         _controller.CardMoved += OnCardMoved;
+        _controller.OnCardTap = ShowDetails; //整卡点击开详情(替代原卡内"详情"按钮，为卡片省一行高度)
         _tasks.Changed += OnTaskChanged;
 
         Child = new Container
@@ -348,10 +349,6 @@ internal sealed class TaskKanBanView : View
             column.Children.Add(new Text("待前序：" + string.Join("、", missing))
                 { FontSize = 11f, TextColor = new Color(0xFF8E24AA), MaxLines = 2 });
 
-        var footer = new Row(VerticalAlignment.Middle, 6);
-        footer.Children.Add(new Expanded());
-        footer.Children.Add(new Button("详情") { FontSize = 11f, OnTap = _ => ShowDetails(task) });
-        column.Children.Add(footer);
         return column;
     }
 
