@@ -16,12 +16,13 @@ namespace AppBoxDesign.AI;
 /// </summary>
 internal sealed class TaskKanBanView : View
 {
-    private static readonly (AITaskStatus[] Statuses, string Title)[] ColumnDefs =
+    //列头状态色点：色彩语言沿用卡片既有配色(待人工=#B26A00、已完成=#2E7D32 与卡内色同源)
+    private static readonly (AITaskStatus[] Statuses, string Title, Color Accent)[] ColumnDefs =
     [
-        ([AITaskStatus.Todo], "待办"),
-        ([AITaskStatus.Doing], "进行中"),
-        ([AITaskStatus.WaitingForHuman], "待人工"),
-        ([AITaskStatus.Done, AITaskStatus.Failed], "已完成/失败"),
+        ([AITaskStatus.Todo], "待办", new Color(0xFF455A64)),
+        ([AITaskStatus.Doing], "进行中", new Color(0xFF1976D2)),
+        ([AITaskStatus.WaitingForHuman], "待人工", new Color(0xFFB26A00)),
+        ([AITaskStatus.Done, AITaskStatus.Failed], "已完成/失败", new Color(0xFF2E7D32)),
     ];
 
     private readonly ITaskStore _tasks;
@@ -40,9 +41,9 @@ internal sealed class TaskKanBanView : View
         _appId = appId;
         _designContext = designContext;
 
-        foreach (var (statuses, title) in ColumnDefs)
+        foreach (var (statuses, title, accent) in ColumnDefs)
         {
-            var column = new KanBanColumn<AITask>(title);
+            var column = new KanBanColumn<AITask>(title) { AccentColor = accent };
             foreach (var status in statuses)
                 _columnsByStatus[status] = column;
             _statusesByColumn[column] = statuses;
@@ -80,7 +81,7 @@ internal sealed class TaskKanBanView : View
         try
         {
             var all = await _tasks.QueryAsync(null, _appId).ConfigureAwait(false);
-            foreach (var (statuses, _) in ColumnDefs)
+            foreach (var (statuses, _, _) in ColumnDefs)
             {
                 var column = _columnsByStatus[statuses[0]];
                 column.Cards.Clear();
