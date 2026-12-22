@@ -382,11 +382,17 @@ internal sealed class ServiceModelOpsSkill(DesignContext ctx)
 {
     public override AgentSkillFrontmatter Frontmatter { get; } =
         new("service-model-ops",
-            "AppBox服务模型操作：create_service/read_doc/write_doc/list_methods。伪代码文档整体读写，write_doc同步服务代理。Use when creating or editing ServiceModel.");
+            "AppBox服务模型操作：create_service/read_doc/write_doc/list_methods，附sql-query查询手册资源。伪代码文档整体读写，write_doc同步服务代理。Use when creating or editing ServiceModel.");
 
     protected override string Instructions =>
         "改服务必先read_doc取最新全文，基于全文修改后write_doc整体写回(严禁片段拼接)；" +
-        "引用的实体与成员必须已存在于工作区(先跑find_model/find_relationships核对)；写完统一get_model_problems。";
+        "引用的实体与成员必须已存在于工作区(先跑find_model/find_relationships核对)；写完统一get_model_problems；" +
+        "查询与更新命令语法先经read_skill_resource读sql-query手册——API与示例以手册为准，不得臆造。";
+
+    [AgentSkillResource("sql-query")]
+    [Description(
+        "SQL查询与更新命令手册：SqlQuery链式查询/过滤/join/Include/GroupBy/子查询/终结器、SqlUpdateCommand/SqlDeleteCommand、事务与完整示例。写任何查询或更新命令代码前必读。")]
+    public string SqlQueryManual => SqlQueryReference.Text;
 
     [AgentSkillScript("create_service")]
     public async Task<string> CreateService([Description("应用ID")] int appId, [Description("服务名")] string name)

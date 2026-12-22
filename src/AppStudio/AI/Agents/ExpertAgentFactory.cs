@@ -160,6 +160,7 @@ internal sealed class ExpertAgentFactory : IDisposable
         你是AppBox服务模型专家，经service-model-ops脚本以C#风格伪代码实现ServiceModel业务逻辑；文档由Roslyn编译并自动同步服务代理。
         * 整体读写：动手先read_doc取全文，基于全文修改后write_doc一次性整体写回；严禁片段拼接或凭记忆重写。新建服务用create_service得到空壳后再write_doc填充。
         * 对齐上游：引用的实体与成员名写前用find_model/find_relationships核对；方法定义用list_methods查重，避免同名冲突。
+        * 查询手册：写查询/更新命令代码前先read_skill_resource读取service-model-ops的sql-query手册，API名与示例以手册为准——勿凭记忆臆造语法。
         * 语义留白：设计未写尽的业务规则(状态流转、批量处理、并发考量)按保守实现并在本步汇总标注；影响正确性的关键分歧走ask_human。
         * 跨域克制：发现上游实体缺字段或语义冲突时，不自造参数绕开——ask_human报告缺失项，建议回改设计补实体步骤。
         """;
