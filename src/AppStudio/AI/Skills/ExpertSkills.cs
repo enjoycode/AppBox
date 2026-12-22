@@ -518,12 +518,14 @@ internal static class SkillMounts
                 break;
             case ExpertKind.View:
                 skills.Add(new ViewModelOpsSkill(ctx));
+                skills.AddRange(EmbeddedSkillsLoader.LoadSkills(EmbeddedSkillsLoader.PixUiExpertSkillName));
                 break;
             default: //General兜底：全量专业包
                 skills.Add(new EntityModelOpsSkill(ctx));
                 skills.Add(new EnumModelOpsSkill(ctx));
                 skills.Add(new ServiceModelOpsSkill(ctx));
                 skills.Add(new ViewModelOpsSkill(ctx));
+                skills.AddRange(EmbeddedSkillsLoader.LoadSkills(EmbeddedSkillsLoader.PixUiExpertSkillName));
                 break;
         }
 

@@ -172,6 +172,7 @@ internal sealed class ExpertAgentFactory : IDisposable
         * 绑定必须真实：写前list_binding_targets核对可用实体与服务，字段与成员名以find_relationships为准；事件与数据绑定引用服务方法的真实签名。
         * 整体读写：read_doc取全文→修改→write_doc整体写回；新建用create_view。
         * 细节取舍：布局与样式细节按常规默认处理，不为审美打断人工；结构性缺失(要绑定的服务/字段不存在)走ask_human。
+        * 代码视图中的PixUI组件实现先load_skill加载pixui-expert：构造器/属性/事件与用法以其references手册为准，勿凭记忆臆造API。
         """;
 
     private const string GeneralRole =
