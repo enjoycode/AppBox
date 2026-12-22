@@ -456,9 +456,14 @@ internal sealed class ViewModelOpsSkill(DesignContext ctx) : AgentClassSkill<Vie
         [Description("是否Live视图，默认false")] bool isLive = false)
     {
         var root = ModelLookup.GetRoot(ctx, appId, ModelType.View);
+        //代码视图必须带初始源码模板(对齐设计器NewViewDialog)：null会使CreateModelDocumentAsync落入MakeSourceText→DownloadSourceCode回退，
+        //对未签入服务端的新模型抛NRE致文档缺失、记录残留；Live视图本地生成虚拟代码，维持null(与设计器Live分支一致)
+        Func<string, object?> initSrcCodeGen = _ => null;
+        if (!isLive)
+            initSrcCodeGen = appName => BuildCodeViewTemplate(appName, name);
         var created = await ModelCreator.Make(ctx, ModelType.View,
             id => isLive ? new ViewModel(id, name, ViewModelType.PixUILiveView) : new ViewModel(id, name),
-            root.Type, root.Id, name, _ => null);
+            root.Type, root.Id, name, initSrcCodeGen);
         TreeMount.Mount(ctx, created);
         var node = ModelLookup.Find(ctx, appId, ModelType.View, name)!;
         AgentRunGates.RecordModel(node.Model.Id);
@@ -490,6 +495,112 @@ internal sealed class ViewModelOpsSkill(DesignContext ctx) : AgentClassSkill<Vie
         return "entities: " + string.Join(", ", entities) + Environment.NewLine + "services: " +
                string.Join(", ", services);
     }
+
+    /// <summary>代码视图初始源码模板(与设计器NewViewDialog同款)：create_view与model-doc-ops的repair_doc共用；换行统一\n(不随宿主Environment漂移)</summary>
+    internal static string BuildCodeViewTemplate(string appName, string name) =>
+        "namespace " + appName + ".Views;\n\n" +
+        "public sealed class " + name + " : View\n" +
+        "{\n" +
+        "    public " + name + "()\n" +
+        "    {\n" +
+        "        Child = new Center()\n" +
+        "        {\n" +
+        "            Child = new Text(\"Hello World\") { FontSize = 50 };\n" +
+        "        };\n" +
+        "    }\n" +
+        "}";
+}
+
+/// <summary>模型文档运维：repair_doc重建缺失的Roslyn代码文档、delete_model删除模型记录——半成品/损坏记录专家侧自愈，不必人工后台处理</summary>
+internal sealed class ModelDocOpsSkill(DesignContext ctx)
+    : AgentClassSkill<ModelDocOpsSkill>(SkillArguments.Lenient)
+{
+    public override AgentSkillFrontmatter Frontmatter { get; } =
+        new("model-doc-ops",
+            "AppBox模型文档运维：repair_doc重建缺失的代码文档、delete_model删除模型记录(未签入记录直接丢弃，已签入记录标记删除待签入)。Use when a model record exists but its code document is missing, or a failed creation needs cleanup.");
+
+    protected override string Instructions =>
+        "find_model可查但read_doc/write_doc报「找不到模型代码文档」=半成品损坏记录：先repair_doc重建文档(代码视图按create_view同款模板写回Staged)，" +
+        "修复后read_doc/write_doc照常续写；repair_doc不适用(如记录须废弃)时delete_model清理——守卫同设计器(引用/SYS层/签出)，删后即可同名重建；" +
+        "已签入模型delete_model仅标记删除(签入/发布才生效)，删除意图不明确时ask_human。";
+
+    [AgentSkillScript("repair_doc")]
+    public async Task<string> RepairDoc([Description("应用ID")] int appId,
+        [Description("模型类型")] string modelType,
+        [Description("模型名")] string modelName)
+    {
+        if (!Enum.TryParse<ModelType>(modelType, true, out var type))
+            return "ERROR: unknown modelType " + modelType;
+        var node = ModelLookup.Find(ctx, appId, type, modelName);
+        if (node is null)
+            return "NOT_FOUND " + type + "." + modelName;
+        var docId = node.RoslynDocumentId;
+        if (docId is null)
+            return "NO_DOC_ID " + type + "." + modelName + "(节点未分配文档标识，无法修复)";
+        if (ctx.Workspace.CurrentSolution.GetDocument(docId) is not null)
+            return "DOC_EXISTS " + type + "." + modelName + "(文档健在，无需修复)";
+
+        //代码视图的新建记录无Staged/服务端可恢复内容：按create_view同款模板先写回Staged再重建文档(与ModelCreator.Make同序，否则重启后文档再生成仍会失败)；
+        //其余类型走既有恢复链：Entity/Enum/Permission/Workflow本地生成器，Service/已签入视图经Staged或MetaStore下载
+        string? initSrc = null;
+        if (type == ModelType.View && node.Model.PersistentState == PersistentState.Detached &&
+            ((ViewModel)node.Model).ViewType == ViewModelType.PixUICodeView)
+        {
+            initSrc = ViewModelOpsSkill.BuildCodeViewTemplate(node.AppNode.Model.Name, modelName);
+            await node.SaveAsync(new MemoryStream(Encoding.UTF8.GetBytes(initSrc)));
+        }
+
+        try
+        {
+            await ctx.CreateModelDocumentAsync(node, initSrc);
+        }
+        catch (Exception ex)
+        {
+            return "REPAIR_FAILED " + type + "." + modelName + ": " + ex.Message;
+        }
+
+        return "REPAIRED " + type + "." + modelName;
+    }
+
+    [AgentSkillScript("delete_model")]
+    public async Task<string> DeleteModel([Description("应用ID")] int appId,
+        [Description("模型类型")] string modelType,
+        [Description("模型名")] string modelName)
+    {
+        if (!Enum.TryParse<ModelType>(modelType, true, out var type))
+            return "ERROR: unknown modelType " + modelType;
+        var node = ModelLookup.Find(ctx, appId, type, modelName);
+        if (node is null)
+            return "NOT_FOUND " + type + "." + modelName;
+        var modelId = node.Model.Id;
+        var wasDetached = node.Model.PersistentState == PersistentState.Detached;
+        try
+        {
+            //守卫与删除步骤完全复用设计器DeleteCommand(签出/SYS层/引用检查/Staged分流/Roslyn清理)，避免两套语义
+            await DeleteCommand.DeleteModelNode(ctx, node);
+        }
+        catch (Exception ex)
+        {
+            return "DELETE_FAILED " + type + "." + modelName + ": " + ex.Message;
+        }
+
+        //UI树同步(与TreeMount同款post)：关闭设计器页签并移除树节点
+        var ui = TreeMount.UiContext;
+        if (ui is not null)
+        {
+            var store = (DesignStore)ctx.DesignUIService;
+            ui.Post(_ =>
+            {
+                var treeNode = store.TreeController.FindNode(n => n is ModelNode mn && mn.Model.Id == modelId);
+                if (treeNode is not null)
+                    store.OnDeleteNode(treeNode, null);
+            }, null);
+        }
+
+        return wasDetached
+            ? "DELETED " + type + "." + modelName + "(未签入记录已丢弃，可同名重建)"
+            : "DELETED " + type + "." + modelName + "(已签入模型已标记删除，签入/发布后生效)";
+    }
 }
 
 /// <summary>组合根挂载注册表：ExpertKind→技能包清单(对应AGENTS.md挂载矩阵)；改挂载只需改此处</summary>
@@ -518,6 +629,7 @@ internal static class SkillMounts
                 break;
             case ExpertKind.View:
                 skills.Add(new ViewModelOpsSkill(ctx));
+                skills.Add(new ModelDocOpsSkill(ctx));
                 skills.AddRange(EmbeddedSkillsLoader.LoadSkills(EmbeddedSkillsLoader.PixUiExpertSkillName));
                 break;
             default: //General兜底：全量专业包
@@ -525,6 +637,7 @@ internal static class SkillMounts
                 skills.Add(new EnumModelOpsSkill(ctx));
                 skills.Add(new ServiceModelOpsSkill(ctx));
                 skills.Add(new ViewModelOpsSkill(ctx));
+                skills.Add(new ModelDocOpsSkill(ctx));
                 skills.AddRange(EmbeddedSkillsLoader.LoadSkills(EmbeddedSkillsLoader.PixUiExpertSkillName));
                 break;
         }

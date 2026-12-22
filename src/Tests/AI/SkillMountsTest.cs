@@ -56,4 +56,18 @@ internal class SkillMountsTest
             Assert.That(names, Does.Not.Contain("pixui-expert"), "kind=" + kind);
         }
     }
+
+    [Test]
+    public void SkillMounts_ModelDocOps_MountedForViewAndGeneralOnly()
+    {
+        var viewNames = SkillMounts.For(ExpertKind.View, null!).Select(s => s.Frontmatter.Name).ToList();
+        Assert.That(viewNames, Does.Contain("model-doc-ops"));
+        var generalNames = SkillMounts.For(ExpertKind.General, null!).Select(s => s.Frontmatter.Name).ToList();
+        Assert.That(generalNames, Does.Contain("model-doc-ops"));
+        foreach (var kind in new[] { ExpertKind.Entity, ExpertKind.Service, ExpertKind.Orchestrator })
+        {
+            var names = SkillMounts.For(kind, null!).Select(s => s.Frontmatter.Name).ToList();
+            Assert.That(names, Does.Not.Contain("model-doc-ops"), "kind=" + kind);
+        }
+    }
 }

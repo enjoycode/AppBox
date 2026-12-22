@@ -58,7 +58,8 @@ internal sealed class DeleteCommand : DesignCommand
         return rootNode == null ? string.Empty : rootNode.Id;
     }
 
-    private static async Task<DesignNode?> DeleteModelNode(DesignContext context, ModelNode node)
+    //internal：model-doc-ops的delete_model复用本方法(与设计器同守卫同步骤，避免两套删除语义)
+    internal static async Task<DesignNode?> DeleteModelNode(DesignContext context, ModelNode node)
     {
         // 查找ModelRootNode
         var modelRootNode = context.DesignTree.FindModelRootNode(node.Model.AppId, node.Model.ModelType)!;
