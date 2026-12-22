@@ -8,7 +8,7 @@ using PixUI.Markdown;
 namespace AppBoxDesign.AI;
 
 /// <summary>
-/// AI任务看板(宿主：AI Designer上栏)：五列=AITaskStatus五态；卡片含Tag色彩/Attempt/卡片摘要(Summary字段，空则按状态回退现算)/Plan进度；
+/// AI任务看板(宿主：AI Designer上栏)：四列=AITaskStatus五态的展示分组(Todo/Doing/待人工各一列；Done与Failed合并为末列「已完成/失败」，卡头彩字角标区分)；卡片含Tag色彩/Attempt/卡片摘要(Summary字段，空则按状态回退现算)/Plan进度；
 /// 拖拽=状态机白名单(OnAllowDrag禁拖Done；OnAllowDrop按矩阵+DependsOn门控，非法回弹)；
 /// CardMoved经ITaskStore.UpsertAsync回写(存储是唯一真相，异常Reload还原)；
 /// 同列重排v1不持久化(Reload还原)；Changed事件经SynchronizationContext编组回UI线程刷新。
@@ -16,13 +16,12 @@ namespace AppBoxDesign.AI;
 /// </summary>
 internal sealed class TaskKanBanView : View
 {
-    private static readonly (AITaskStatus Status, string Title)[] ColumnDefs =
+    private static readonly (AITaskStatus[] Statuses, string Title)[] ColumnDefs =
     [
-        (AITaskStatus.Todo, "待办"),
-        (AITaskStatus.Doing, "进行中"),
-        (AITaskStatus.WaitingForHuman, "待人工"),
-        (AITaskStatus.Done, "已完成"),
-        (AITaskStatus.Failed, "失败"),
+        ([AITaskStatus.Todo], "待办"),
+        ([AITaskStatus.Doing], "进行中"),
+        ([AITaskStatus.WaitingForHuman], "待人工"),
+        ([AITaskStatus.Done, AITaskStatus.Failed], "已完成/失败"),
     ];
 
     private readonly ITaskStore _tasks;
@@ -30,7 +29,7 @@ internal sealed class TaskKanBanView : View
     private readonly DesignContext _designContext;
     private readonly KanBanController<AITask> _controller = new();
     private readonly Dictionary<AITaskStatus, KanBanColumn<AITask>> _columnsByStatus = [];
-    private readonly Dictionary<KanBanColumn<AITask>, AITaskStatus> _statusByColumn = [];
+    private readonly Dictionary<KanBanColumn<AITask>, AITaskStatus[]> _statusesByColumn = [];
     private readonly Dictionary<int, AITask> _snapshot = [];
     private readonly SynchronizationContext? _uiContext = SynchronizationContext.Current;
     private readonly Dictionary<(int, AITaskStatus), DateTime> _blockNotified = [];
@@ -41,11 +40,12 @@ internal sealed class TaskKanBanView : View
         _appId = appId;
         _designContext = designContext;
 
-        foreach (var (status, title) in ColumnDefs)
+        foreach (var (statuses, title) in ColumnDefs)
         {
             var column = new KanBanColumn<AITask>(title);
-            _columnsByStatus[status] = column;
-            _statusByColumn[column] = status;
+            foreach (var status in statuses)
+                _columnsByStatus[status] = column;
+            _statusesByColumn[column] = statuses;
             _controller.Columns.Add(column);
         }
 
@@ -79,11 +79,11 @@ internal sealed class TaskKanBanView : View
         try
         {
             var all = await _tasks.QueryAsync(null, _appId).ConfigureAwait(false);
-            foreach (var (status, _) in ColumnDefs)
+            foreach (var (statuses, _) in ColumnDefs)
             {
-                var column = _columnsByStatus[status];
+                var column = _columnsByStatus[statuses[0]];
                 column.Cards.Clear();
-                foreach (var task in all.Where(t => t.Status == status).OrderBy(t => t.CreatedAt))
+                foreach (var task in all.Where(t => statuses.Contains(t.Status)).OrderBy(t => t.CreatedAt))
                     column.Cards.Add(task);
             }
 
@@ -106,11 +106,12 @@ internal sealed class TaskKanBanView : View
     private bool CanDrop(KanBanColumn<AITask> targetColumn, AITask task, DragEvent dragEvent)
     {
         var from = task.Status;
-        var to = _statusByColumn[targetColumn];
-        if (from == to)
-            return true; //同列重排允许放置，CardMoved里统一Reload还原(v1不持久化列内顺序)
-        if (!TaskTransitions.IsAllowedTransition(from, to))
-            return false;
+        var toStatuses = _statusesByColumn[targetColumn];
+        if (toStatuses.Contains(from))
+            return true; //组内重排允许放置(合并列含Done/Failed两态)，CardMoved里统一Reload还原(v1不持久化列内顺序)
+        if (toStatuses.Length != 1 || !TaskTransitions.IsAllowedTransition(from, toStatuses[0]))
+            return false; //跨列迁移仅指向单状态列；多状态目标列(合并列)只接受组内重排
+        var to = toStatuses[0];
         if (from == AITaskStatus.Todo && to == AITaskStatus.Doing &&
             !TaskTransitions.DependenciesSatisfied(task, _snapshot, out var missing))
         {
@@ -134,16 +135,16 @@ internal sealed class TaskKanBanView : View
     private void OnCardMoved(KanBanColumn<AITask> sourceColumn, int sourceIndex,
         KanBanColumn<AITask> targetColumn, int targetIndex)
     {
-        var from = _statusByColumn[sourceColumn];
-        var to = _statusByColumn[targetColumn];
-        if (from == to)
+        var task = targetColumn.Cards[targetIndex];
+        var from = task.Status;
+        var toStatuses = _statusesByColumn[targetColumn];
+        if (toStatuses.Contains(from))
         {
             _ = ReloadAsync(); //还原列内顺序
             return;
         }
 
-        var task = targetColumn.Cards[targetIndex];
-        _ = ApplyTransitionAsync(task, from, to);
+        _ = ApplyTransitionAsync(task, from, toStatuses[0]);
     }
 
     private async Task ApplyTransitionAsync(AITask task, AITaskStatus from, AITaskStatus to)
@@ -310,6 +311,13 @@ internal sealed class TaskKanBanView : View
             TextColor = task.Tag == AITaskTag.Feature ? new Color(0xFF1565C0) : new Color(0xFFB26A00),
         });
         head.Children.Add(new Expanded(new Text(task.Title) { FontSize = 13f, MaxLines = 2 }));
+        //Done/Failed合并列的区分角标：卡头右端彩字(绿=已完成，红=失败)；其余列状态单一不显示
+        if (task.Status is AITaskStatus.Done or AITaskStatus.Failed)
+            head.Children.Add(new Text(task.Status == AITaskStatus.Done ? "已完成" : "失败")
+            {
+                FontSize = 11f,
+                TextColor = task.Status == AITaskStatus.Done ? new Color(0xFF2E7D32) : new Color(0xFFC62828),
+            });
         column.Children.Add(head);
 
         var progress = PlanProgress(task);
