@@ -83,9 +83,9 @@ internal sealed class AppDesigner : View, IDesigner
         var row = new Row(VerticalAlignment.Middle, 8);
         var apps = _designContext.GetApplications().OrderBy(a => a.Name).ToList();
 
-        row.Children.Add(new Text("应用") { FontSize = 12f, TextColor = Colors.Gray });
+        row.Children.Add(new Text("应用") { FontSize = 12f, TextColor = Colors.White });
         if (apps.Count == 0)
-            row.Children.Add(new Text("(设计树暂无应用)") { FontSize = 12f, TextColor = Colors.Gray });
+            row.Children.Add(new Text("(设计树暂无应用)") { FontSize = 12f, TextColor = Colors.White });
         foreach (var app in apps)
         {
             var appId = app.Id;
@@ -97,17 +97,13 @@ internal sealed class AppDesigner : View, IDesigner
                 OnTap = _ => SwitchApp(appId),
             });
         }
+
         row.Children.Add(new Expanded());
-        if (current is { } id)
-        {
-            var name = apps.FirstOrDefault(a => a.Id == id)?.Name;
-            row.Children.Add(new Text($"看板与聊天已绑定：{name ?? id.ToString()}") { FontSize = 12f });
-        }
         return new Container
         {
             Height = 40,
             Padding = EdgeInsets.Only(12, 6, 12, 6),
-            FillColor = new Color(0xFFF3F3F3),
+            FillColor = new Color(0xFF3C3C3C),
             Child = row,
         };
     }
@@ -128,9 +124,7 @@ internal sealed class AppDesigner : View, IDesigner
         return Task.CompletedTask;
     }
 
-    public void GotoLocation(ILocation location)
-    {
-    }
+    public void GotoLocation(ILocation location) { }
 
     public void OnClose()
     {
