@@ -67,6 +67,10 @@ internal static class ProjectManagerAgent
     public static Task SaveSessionAsync(int appId, AgentSession session, CancellationToken ct = default) =>
         AIRuntime.Sessions!.SaveAsync(Agent, MakeSessionId(appId), session, ct);
 
+    /// <summary>删除该应用的持久化会话(重置会话/新建会话)</summary>
+    public static Task DeleteSessionAsync(int appId, CancellationToken ct = default) =>
+        AIRuntime.Sessions!.DeleteAsync(MakeSessionId(appId), ct);
+
     private static void OnBindingChanged(string agentKey)
     {
         if (agentKey != BindingKey)

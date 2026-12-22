@@ -12,6 +12,7 @@ namespace AppBoxDesign.AI;
 /// OnSendMessage→RunStreamingAsync逐update消费——TextContent→AppendAIContent、
 /// TextReasoningContent→AppendAIContent(thinking:true)、FunctionCallContent→AppendAIFunctionCall；
 /// SessionRunning跟随运行；OnCancelSession取消本轮；每轮结束经SessionStore保存会话。
+/// Reset按钮(运行中禁用)→OnResetSession删持久化会话并新建会话。
 /// 工具栏切换应用时由宿主以新appId重建本视图(历史会话已持久化，可恢复续聊)。
 /// </summary>
 internal sealed class AIChatView : View
@@ -20,18 +21,40 @@ internal sealed class AIChatView : View
     private readonly int _appId;
     private AgentSession? _session;
     private CancellationTokenSource? _runCts;
+    private Task? _saveTask;
 
     public AIChatView(int appId)
     {
         _appId = appId;
         _controller.OnSendMessage = OnSendMessage;
         _controller.OnCancelSession = CancelRun;
+        _controller.OnResetSession = OnResetSession;
         Child = new ChatBox(_controller);
         _ = InitSessionAsync();
     }
 
     /// <summary>宿主移除本视图前调用，终止进行中的对话轮</summary>
     public void CancelRun() => _runCts?.Cancel();
+
+    /// <summary>重置按钮(ChatInputView)：废弃旧会话另起新会话；消息区已由ChatBoxController.Reset清空</summary>
+    private void OnResetSession() => _ = ResetSessionAsync();
+
+    private async Task ResetSessionAsync()
+    {
+        if (_saveTask is { } saveTask)
+            await saveTask; //上一轮刚结束时的保存可能仍在进行，等它落盘再删，防止旧会话被写回
+        await ProjectManagerAgent.DeleteSessionAsync(_appId);
+        try
+        {
+            _session = await ProjectManagerAgent.GetOrCreateSessionAsync(_appId);
+        }
+        catch (Exception e)
+        {
+            //新建失败不阻断聊天：首轮发送时惰性重建
+            Trace.TraceWarning($"AIChatView[{_appId}]新建会话失败：{e.Message}");
+            _session = null;
+        }
+    }
 
     private async Task InitSessionAsync()
     {
@@ -96,7 +119,7 @@ internal sealed class AIChatView : View
         {
             _controller.SessionRunning.Value = false;
             _runCts = null;
-            await SaveSessionSafeAsync();
+            _saveTask = SaveSessionSafeAsync();
         }
     }
 
