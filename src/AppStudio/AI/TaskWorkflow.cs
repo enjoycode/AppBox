@@ -375,29 +375,38 @@ internal sealed class TaskWorkflow(
         _ => 3,
     };
 
-    private static string BuildPlanPrompt(AITask task, int attempt) =>
-        $"目标应用ID：{task.AppId}——所有技能脚本的appId参数一律用此值，禁止猜测。\n\n请为任务[{task.Title}](标签{task.Tag})产出执行计划JSON数组。\n\n## 设计文档\n{task.Description}" +
+    /// <summary>三处提示词共用的应用引用句：能解析名称时以"名称(AppId)"呈现并要求模型面向人文本沿用该形式(技能脚本appId参数仍用括号内原值)；解析不到名称(如未注入verifyContext)退裸ID旧句式</summary>
+    private string AppRefSentence(AITask task)
+    {
+        var name = verifyContext?.DesignTree.FindApplicationNode(task.AppId)?.Model.Name;
+        return string.IsNullOrWhiteSpace(name)
+            ? $"目标应用ID：{task.AppId}——所有技能脚本的appId参数一律用此值，禁止猜测。"
+            : $"目标应用：{name}({task.AppId})——技能脚本的appId参数一律用括号内原值{task.AppId}，禁止猜测；面向人的文本(结果摘要/验收步骤/提问)提及应用时一律写作\"{name}({task.AppId})\"，不得写裸ID。";
+    }
+
+    private string BuildPlanPrompt(AITask task, int attempt) =>
+        $"{AppRefSentence(task)}\n\n请为任务[{task.Title}](标签{task.Tag})产出执行计划JSON数组。\n\n## 设计文档\n{task.Description}" +
         (attempt == 0
             ? ""
             : "\n\n上一次Plan未通过确定性校验(要求：targetType仅限Enum/Entity/Service/View、连续编号、Enum→Entity→Service→View拓扑有序、每步targetModels非空)，工作流/报表等域外模型请剔除并说明，然后严格按规则重出。");
 
-    private static string BuildStepPrompt(AITask task, TaskStep step)
+    private string BuildStepPrompt(AITask task, TaskStep step)
     {
         var done = string.Join("；", task.Plan!
             .Where(s => s.Status == AITaskStatus.Done && s.Index != step.Index)
             .SelectMany(s => s.TargetModels));
         return $"完成本步骤：{step.TargetType} {string.Join(", ", step.TargetModels)}({(step.IsNew ? "新建" : "修改")})。" +
-               $"\n\n目标应用ID：{task.AppId}——所有技能脚本的appId参数一律用此值，禁止猜测。" +
+               $"\n\n{AppRefSentence(task)}" +
                $"\n\n## 总体设计\n{task.Description}" +
                $"\n\n## 本步要点\n{step.DesignPoints}" +
                $"\n\n## 已完成产物\n{(done.Length == 0 ? "(无，本步为首步)" : done)}";
     }
 
-    private static string BuildClosingPrompt(AITask task)
+    private string BuildClosingPrompt(AITask task)
     {
         var done = string.Join("；", task.Plan!.SelectMany(s => s.TargetModels));
         return
-            $"任务[{task.Title}]全部步骤已完成(产物：{done})。目标应用ID：{task.AppId}——所有技能脚本的appId参数一律用此值，禁止猜测。请按规范产出收尾摘要：Feature列产物清单与各步结果；BugFix对照期望行为复核并写明人工验收步骤。";
+            $"任务[{task.Title}]全部步骤已完成(产物：{done})。{AppRefSentence(task)}请按规范产出收尾摘要：Feature列产物清单与各步结果；BugFix对照期望行为复核并写明人工验收步骤。";
     }
 
     private void Report(AITask task, string message) => Progress?.Invoke(task, message);

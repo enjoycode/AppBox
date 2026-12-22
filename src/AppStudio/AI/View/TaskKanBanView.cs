@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using AppBoxCore;
 using PixUI;
 using PixUI.KanBan;
@@ -285,9 +286,10 @@ internal sealed class TaskKanBanView : View
     /// <summary>回答对话框中人工输入区的标题；由 FormatQuestionContext 生成、ConfirmResume 据此截取回答，单一来源防止两处漂移</summary>
     private const string AnswerHeading = "## 人工回答";
 
-    private static string FormatQuestionContext(AITask task, WaitReason reason) =>
+    private string FormatQuestionContext(AITask task, WaitReason reason) =>
         "## 任务：" + task.Title + "\n\n## 待人工问题(" + Cn(reason) + ")\n\n" +
-        (task.Question ?? "(无问题文本)") + "\n\n" + AnswerHeading + "\n\n";
+        (string.IsNullOrWhiteSpace(task.Question) ? "(无问题文本)" : FormatAppRefs(task.Question)) + "\n\n" +
+        AnswerHeading + "\n\n";
 
     #endregion
 
@@ -314,19 +316,19 @@ internal sealed class TaskKanBanView : View
         column.Children.Add(new Text(meta.ToString()) { FontSize = 11f, TextColor = Colors.Gray });
 
         if (!string.IsNullOrWhiteSpace(task.Description))
-            column.Children.Add(new Text(task.Description!) { FontSize = 11f, TextColor = Colors.Gray, MaxLines = 2 });
+            column.Children.Add(new Text(FormatAppRefs(task.Description)) { FontSize = 11f, TextColor = Colors.Gray, MaxLines = 2 });
 
         if (task.Status == AITaskStatus.WaitingForHuman)
         {
             var reasonLine = "待处置·" + Cn(task.Reason ?? WaitReason.Choice);
             if (!string.IsNullOrWhiteSpace(task.Question))
-                reasonLine += "：" + task.Question;
+                reasonLine += "：" + FormatAppRefs(task.Question);
             column.Children.Add(
                 new Text(reasonLine) { FontSize = 11f, TextColor = new Color(0xFFB26A00), MaxLines = 3 });
         }
         else if (task.Status is AITaskStatus.Done or AITaskStatus.Failed && !string.IsNullOrWhiteSpace(task.Result))
         {
-            column.Children.Add(new Text(task.Result!) { FontSize = 11f, TextColor = Colors.Gray, MaxLines = 2 });
+            column.Children.Add(new Text(FormatAppRefs(task.Result)) { FontSize = 11f, TextColor = Colors.Gray, MaxLines = 2 });
         }
 
         if (task.Status == AITaskStatus.Todo &&
@@ -426,7 +428,7 @@ internal sealed class TaskKanBanView : View
         sb.AppendLine();
         sb.AppendLine("## 设计文档");
         sb.AppendLine();
-        sb.AppendLine(string.IsNullOrWhiteSpace(task.Description) ? "(空)" : task.Description);
+        sb.AppendLine(string.IsNullOrWhiteSpace(task.Description) ? "(空)" : FormatAppRefs(task.Description));
         sb.AppendLine();
         sb.AppendLine("## 执行计划");
         sb.AppendLine();
@@ -435,11 +437,11 @@ internal sealed class TaskKanBanView : View
         else
             foreach (var step in task.Plan)
                 sb.AppendLine($"- 步骤{step.Index + 1}｜{step.TargetType}｜{string.Join(", ", step.TargetModels)}｜" +
-                              $"{(step.IsNew ? "新建" : "修改")}｜{Cn(step.Status)}｜{step.DesignPoints}");
+                              $"{(step.IsNew ? "新建" : "修改")}｜{Cn(step.Status)}｜{FormatAppRefs(step.DesignPoints)}");
         sb.AppendLine();
         if (!string.IsNullOrWhiteSpace(task.Question))
             sb.AppendLine("## 待人工问题(" + Cn(task.Reason ?? WaitReason.Choice) + ")").AppendLine()
-                .AppendLine(task.Question).AppendLine();
+                .AppendLine(FormatAppRefs(task.Question)).AppendLine();
         if (!string.IsNullOrWhiteSpace(task.PendingAnswer))
             sb.AppendLine("## 待消费回答").AppendLine().AppendLine(task.PendingAnswer).AppendLine();
         sb.AppendLine("## 触达模型");
@@ -452,7 +454,7 @@ internal sealed class TaskKanBanView : View
         sb.AppendLine();
         sb.AppendLine("## 结果");
         sb.AppendLine();
-        sb.AppendLine(string.IsNullOrWhiteSpace(task.Result) ? "(无)" : task.Result);
+        sb.AppendLine(string.IsNullOrWhiteSpace(task.Result) ? "(无)" : FormatAppRefs(task.Result));
         if (task.DependsOn.Count > 0)
         {
             sb.AppendLine();
@@ -472,6 +474,19 @@ internal sealed class TaskKanBanView : View
     {
         var name = _designContext.DesignTree.FindModelNode(id)?.Model.Name;
         return name is null ? $"{id.Value}(模型已删除)" : $"{name}({id.Value})";
+    }
+
+    /// <summary>LLM产出文本(Description/DesignPoints/Question/Result)中的裸应用ID呈现前归一为"名称(AppId)"——
+    /// 仅替换独立数字令牌(前后非数字且非左括号，避免已带括号形式被二次包裹)；应用名解析不到时原样返回。</summary>
+    private string FormatAppRefs(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return text ?? "";
+        var name = _designContext.DesignTree.FindApplicationNode(_appId)?.Model.Name;
+        if (string.IsNullOrWhiteSpace(name))
+            return text;
+        var id = _appId.ToString();
+        return Regex.Replace(text, $"(?<![\\d(（]){id}(?!\\d)", _ => $"{name}({id})");
     }
 
     private static string Cn(AITaskTag tag) => tag == AITaskTag.Feature ? "功能需求" : "Bug修复";

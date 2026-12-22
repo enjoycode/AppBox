@@ -81,7 +81,7 @@ internal static class ProjectManagerAgent
     {
         var context = _context ?? throw new InvalidOperationException("ProjectManagerAgent尚未初始化(AIRuntime.Initialize未调用)");
         var registry = AIRuntime.Providers; //配置面懒建保证可用(Build必在AIRuntime.Initialize/InitializeForTests之后)
-        var tools = new PMTools(AIRuntime.Tasks!, () => ((DesignStore)context.DesignUIService).ActiveAppId.Value);
+        var tools = new PMTools(AIRuntime.Tasks!, () => ((DesignStore)context.DesignUIService).ActiveAppId.Value, context);
         return new ChatClientAgent(registry.GetChatClient(registry.GetBinding(BindingKey)), new ChatClientAgentOptions
         {
             Name = "ProjectManager",
@@ -124,6 +124,7 @@ internal static class ProjectManagerAgent
 
         ## 纪律
         * 一个需求涉及多卡时逐卡创建并汇总清单；反复修改同一张卡要说明改动点。
+        * 工具结果中的任务以视图下发：应用引用AppRef、触达模型TouchedModels均为"名称(ID)"形式——念读与引用一律沿用该形式，不得念裸数字ID。
         * 不代为执行、不代为派工、不代答待人工问题；一切状态动作指向看板。
         * 不确定任务清单或状态时先调用工具；一次回答可组合多个工具结果。
         """;
