@@ -19,7 +19,7 @@ internal static class TaskTransitions
     };
 
     /// <summary>派工门控：DependsOn全部Done；快照中不存在(已删除)的前序视为满足</summary>
-    public static bool DependenciesSatisfied(AITask task, IReadOnlyDictionary<Guid, AITask> snapshot,
+    public static bool DependenciesSatisfied(AITask task, IReadOnlyDictionary<int, AITask> snapshot,
         out List<string> missing)
     {
         missing = [];
@@ -28,6 +28,7 @@ internal static class TaskTransitions
             if (snapshot.TryGetValue(dep, out var pre) && pre.Status != AITaskStatus.Done)
                 missing.Add(pre.Title);
         }
+
         return missing.Count == 0;
     }
 

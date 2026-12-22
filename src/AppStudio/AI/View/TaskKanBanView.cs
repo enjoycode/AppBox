@@ -31,9 +31,9 @@ internal sealed class TaskKanBanView : View
     private readonly KanBanController<AITask> _controller = new();
     private readonly Dictionary<AITaskStatus, KanBanColumn<AITask>> _columnsByStatus = [];
     private readonly Dictionary<KanBanColumn<AITask>, AITaskStatus> _statusByColumn = [];
-    private readonly Dictionary<Guid, AITask> _snapshot = [];
+    private readonly Dictionary<int, AITask> _snapshot = [];
     private readonly SynchronizationContext? _uiContext = SynchronizationContext.Current;
-    private readonly Dictionary<(Guid, AITaskStatus), DateTime> _blockNotified = [];
+    private readonly Dictionary<(int, AITaskStatus), DateTime> _blockNotified = [];
 
     public TaskKanBanView(ITaskStore tasks, int appId, DesignContext designContext)
     {
@@ -314,6 +314,7 @@ internal sealed class TaskKanBanView : View
 
         var progress = PlanProgress(task);
         var meta = new StringBuilder();
+        meta.Append("#").Append(task.Id).Append("  "); //编号前置显示：用户可在聊天中按@Id指向卡片
         if (progress.Length > 0)
             meta.Append(progress).Append("  ");
         meta.Append("尝试 ").Append(task.Attempt).Append("/").Append(task.MaxAttempt);
@@ -424,6 +425,7 @@ internal sealed class TaskKanBanView : View
         var sb = new StringBuilder();
         sb.AppendLine("# " + task.Title);
         sb.AppendLine();
+        sb.AppendLine($"- 任务ID：{task.Id}（聊天中可按 @{task.Id} 指向）");
         sb.AppendLine($"- 标签：{Cn(task.Tag)}  状态：{Cn(task.Status)}  尝试：{task.Attempt}/{task.MaxAttempt}");
         sb.AppendLine($"- 创建：{task.CreatedAt:yyyy-MM-dd HH:mm}  更新：{task.UpdatedAt:yyyy-MM-dd HH:mm}");
         if (!string.IsNullOrWhiteSpace(task.SessionId))

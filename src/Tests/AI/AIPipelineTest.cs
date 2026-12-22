@@ -90,9 +90,9 @@ internal class AIPipelineTest
     [Test]
     public void Transitions_DependenciesGate()
     {
-        var preDone = new AITask { Title = "前置已毕", Status = AITaskStatus.Done };
-        var preBusy = new AITask { Title = "前置未完", Status = AITaskStatus.Doing };
-        var snapshot = new Dictionary<Guid, AITask> { [preDone.Id] = preDone, [preBusy.Id] = preBusy };
+        var preDone = new AITask { Title = "前置已毕", Status = AITaskStatus.Done, Id = 1 };
+        var preBusy = new AITask { Title = "前置未完", Status = AITaskStatus.Doing, Id = 2 };
+        var snapshot = new Dictionary<int, AITask> { [preDone.Id] = preDone, [preBusy.Id] = preBusy };
 
         var task = new AITask { Title = "T" };
         Assert.That(TaskTransitions.DependenciesSatisfied(task, snapshot, out _), Is.True, "无依赖直接放行");
@@ -104,7 +104,7 @@ internal class AIPipelineTest
         Assert.That(TaskTransitions.DependenciesSatisfied(task, snapshot, out var missing), Is.False);
         Assert.That(missing, Is.EquivalentTo(new[] { "前置未完" }), "仅列出未满足前序");
 
-        task.DependsOn.Add(Guid.NewGuid());
+        task.DependsOn.Add(999); //不存在的前序编号：等效前序已删
         Assert.That(TaskTransitions.DependenciesSatisfied(task, snapshot, out _), Is.False, "已删除前序视为满足，但busy仍拦截");
     }
 
@@ -131,6 +131,12 @@ internal class AIPipelineTest
         await _tasks.UpsertAsync(a);
         await _tasks.UpsertAsync(b);
 
+        Assert.Multiple(() =>
+        {
+            Assert.That(a.Id, Is.EqualTo(1), "存储在首次保存时赋号");
+            Assert.That(b.Id, Is.EqualTo(2), "全局递增");
+        });
+
         var app7 = await _tasks.QueryAsync(null, 7);
         Assert.That(app7.Select(t => t.Title), Is.EquivalentTo(new[] { "A" }));
         Assert.That((await _tasks.QueryAsync(AITaskStatus.Todo, 8)), Has.Count.EqualTo(1));
@@ -138,7 +144,7 @@ internal class AIPipelineTest
         Assert.That(eventCount, Is.EqualTo(2));
 
         Assert.That(await _tasks.DeleteAsync(b.Id), Is.True);
-        Assert.That(await _tasks.DeleteAsync(Guid.NewGuid()), Is.False);
+        Assert.That(await _tasks.DeleteAsync(999), Is.False);
         Assert.That(eventCount, Is.EqualTo(3), "删除也触发Changed");
 
         //重开实例模拟进程重启：数据来自tasks.json
@@ -150,9 +156,9 @@ internal class AIPipelineTest
     }
 
     [Test]
-    public async Task Store_ModelIdAndGuidRoundTrip()
+    public async Task Store_IdAndModelIdRoundTrip()
     {
-        var dep = Guid.NewGuid();
+        var dep = 12345;
         var task = new AITask { Title = "T", AppId = 1 };
         task.DependsOn.Add(dep);
         task.TouchedModels = [(ModelId)42L];
@@ -163,6 +169,22 @@ internal class AIPipelineTest
         Assert.That(loaded, Is.Not.Null);
         Assert.That(loaded!.DependsOn, Is.EquivalentTo(new[] { dep }));
         Assert.That(loaded.TouchedModels!.Select(t => (long)t), Is.EquivalentTo(new long[] { 42 }));
+    }
+
+    [Test]
+    public async Task Store_IdNeverReusedAfterDelete()
+    {
+        var a = new AITask { Title = "A", AppId = 7 };
+        var b = new AITask { Title = "B", AppId = 7 };
+        await _tasks.UpsertAsync(a);
+        await _tasks.UpsertAsync(b);
+        Assert.That(b.Id, Is.EqualTo(2));
+
+        await _tasks.DeleteAsync(b.Id); //删除最大号后重开实例再建卡：计数器已持久化，应得3而非2
+        var reopened = new JsonTaskStore(Path.Combine(_dir, "tasks.json"));
+        var c = new AITask { Title = "C", AppId = 7 };
+        await reopened.UpsertAsync(c);
+        Assert.That(c.Id, Is.EqualTo(3), "编号永不复用：防会话文件与聊天@指向串号");
     }
 
     #endregion
@@ -328,18 +350,18 @@ internal class AIPipelineTest
     public void Summary_FromGoal_ExtractsSectionOnly()
     {
         var doc = """
-        # 目标
-        实现**库存管理**的基础数据结构，是后续卡的前置依赖。
+                  # 目标
+                  实现**库存管理**的基础数据结构，是后续卡的前置依赖。
 
-        | 模型 | 类型 |
-        |------|------|
+                  | 模型 | 类型 |
+                  |------|------|
 
-        ## 目标模型清单
-        - Product(Entity)
+                  ## 目标模型清单
+                  - Product(Entity)
 
-        ## 命名规范
-        - 大驼峰
-        """;
+                  ## 命名规范
+                  - 大驼峰
+                  """;
         Assert.That(TaskSummary.FromGoal(doc), Is.EqualTo("实现库存管理的基础数据结构，是后续卡的前置依赖。"));
     }
 
@@ -410,7 +432,8 @@ internal class AIPipelineTest
 
         Assert.That(archived, Does.StartWith("pm-chat-1-"), "应返回带时间戳的归档文件名");
         Assert.That(File.Exists(path), Is.False, "原会话文件应已不在");
-        Assert.That(File.ReadAllText(Path.Combine(_dir, "sessions", archived!)), Does.Contain("conv_archive1"), "归档内容应留存不丢");
+        Assert.That(File.ReadAllText(Path.Combine(_dir, "sessions", archived!)), Does.Contain("conv_archive1"),
+            "归档内容应留存不丢");
         Assert.That(_sessions.LoadAsync(agent, "pm-chat-1").GetAwaiter().GetResult(), Is.Null, "归档后按原sessionId不应再读入");
         Assert.That(_sessions.ArchiveSession("pm-chat-1"), Is.Null, "无旧会话归档应返回null");
     }
@@ -455,23 +478,23 @@ internal class AIPipelineTest
         var path = Path.Combine(_dir, "sessions", "pm-chat-9.json");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, """
-        {
-          "stateBag": {
-            "InMemoryChatHistoryProvider": {
-              "messages": [
-                { "role": "user", "contents": [ { "$type": "text", "text": "你好" } ] },
-                { "role": "assistant", "contents": [
-                    { "$type": "reasoning", "text": "思考中", "additionalProperties": {} },
-                    { "$type": "functionCall", "name": "QueryTasks", "arguments": { "page": 1, "tag": "Feature" }, "informationalOnly": true, "callId": "c1" } ] },
-                { "role": "tool", "contents": [ { "$type": "functionResult", "result": "ok", "callId": "c1" } ] },
-                { "role": "assistant", "contents": [ { "$type": "text", "text": "答复" } ] },
-                { "role": "user", "contents": [ { "$type": "unknownKind", "text": "x" }, "garbage", { "$type": "text" } ] },
-                { "role": "assistant", "contents": "not-an-array" }
-              ]
-            }
-          }
-        }
-        """);
+                                {
+                                  "stateBag": {
+                                    "InMemoryChatHistoryProvider": {
+                                      "messages": [
+                                        { "role": "user", "contents": [ { "$type": "text", "text": "你好" } ] },
+                                        { "role": "assistant", "contents": [
+                                            { "$type": "reasoning", "text": "思考中", "additionalProperties": {} },
+                                            { "$type": "functionCall", "name": "QueryTasks", "arguments": { "page": 1, "tag": "Feature" }, "informationalOnly": true, "callId": "c1" } ] },
+                                        { "role": "tool", "contents": [ { "$type": "functionResult", "result": "ok", "callId": "c1" } ] },
+                                        { "role": "assistant", "contents": [ { "$type": "text", "text": "答复" } ] },
+                                        { "role": "user", "contents": [ { "$type": "unknownKind", "text": "x" }, "garbage", { "$type": "text" } ] },
+                                        { "role": "assistant", "contents": "not-an-array" }
+                                      ]
+                                    }
+                                  }
+                                }
+                                """);
 
         var entries = SessionReplay.ParseHistory(_sessions.ReadHistory("pm-chat-9"));
 

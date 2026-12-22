@@ -7,7 +7,9 @@ namespace AppBoxDesign.AI;
 /// </summary>
 internal sealed class AITask
 {
-    public Guid Id { get; set; } = Guid.NewGuid();
+    /// <summary>自增整数标识(0=未分配)：由存储在首次Upsert时赋号，全局递增且永不复用(计数器随tasks.json持久化)；聊天中可按@Id指向卡片</summary>
+    public int Id { get; set; }
+
     public string Title { get; set; } = "";
 
     /// <summary>卡片摘要(纯文本单行，≤200字，生成规则见TaskSummary)：随生命周期由管线更新——
@@ -26,7 +28,7 @@ internal sealed class AITask
     public AITaskStatus Status { get; set; } = AITaskStatus.Todo;
 
     /// <summary>前序任务ID，须全部Done方可派工(卡间拓扑约束)</summary>
-    public List<Guid> DependsOn { get; set; } = [];
+    public List<int> DependsOn { get; set; } = [];
 
     /// <summary>人工回答缓冲：看板回答对话框写入，Runner续跑后清除</summary>
     public string? PendingAnswer { get; set; }
@@ -57,9 +59,9 @@ internal sealed class AITask
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public DateTime UpdatedAt { get; set; } = DateTime.Now;
 
-    public static string MakeSessionId(Guid taskId) => $"task-{taskId}";
+    public static string MakeSessionId(int taskId) => $"task-{taskId}";
 
-    public static string MakeStepSessionId(Guid taskId, int stepIndex) => $"task-{taskId}-s{stepIndex}";
+    public static string MakeStepSessionId(int taskId, int stepIndex) => $"task-{taskId}-s{stepIndex}";
 }
 
 /// <summary>需求性质标签，扩展只加枚举值(如Refactor)；不参与专家路由</summary>

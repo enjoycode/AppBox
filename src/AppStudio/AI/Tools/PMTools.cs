@@ -10,12 +10,16 @@ namespace AppBoxDesign.AI;
 /// </summary>
 internal sealed class PMTools(ITaskStore tasks, Func<int?> currentAppProvider, DesignContext designContext)
 {
-    [Description("创建看板任务卡(Status=Todo入待办列)。Feature的description必须是完整设计文档(目标模型清单含类型/名/新建或修改、实体字段、服务签名、视图绑定与关系，末尾按依赖顺序小结并标注互引模型组)；BugFix的description须含复现步骤/期望行为/疑影响范围。返回新任务id，供后续任务dependsOn引用。v1范围仅枚举/实体/服务/视图四类模型")]
+    [Description(
+        "创建看板任务卡(Status=Todo入待办列)。Feature的description必须是完整设计文档(目标模型清单含类型/名/新建或修改、实体字段、服务签名、视图绑定与关系，末尾按依赖顺序小结并标注互引模型组)；BugFix的description须含复现步骤/期望行为/疑影响范围。返回新任务id(自增整数，用户可在聊天中按@id指向该卡)，供后续任务dependsOn引用。v1范围仅枚举/实体/服务/视图四类模型")]
     public async Task<AITaskView> CreateTask(
         [Description("任务标题")] string title,
-        [Description("任务说明(Markdown)，即设计文档本体")] string description,
-        [Description("需求性质：Feature=功能需求，BugFix=Bug修复")] AITaskTag tag,
-        [Description("前序任务id数组(须全部Done方可派工)；无依赖传null。先建前序拿到id，再在后续任务里引用")] Guid[]? dependsOn = null,
+        [Description("任务说明(Markdown)，即设计文档本体")]
+        string description,
+        [Description("需求性质：Feature=功能需求，BugFix=Bug修复")]
+        AITaskTag tag,
+        [Description("前序任务id数组(须全部Done方可派工)；无依赖传null。先建前序拿到id，再在后续任务里引用")]
+        int[]? dependsOn = null,
         CancellationToken ct = default)
     {
         var appId = RequireAppId();
@@ -23,8 +27,8 @@ internal sealed class PMTools(ITaskStore tasks, Func<int?> currentAppProvider, D
         {
             foreach (var dep in dependsOn)
             {
-                if (dep == Guid.Empty)
-                    throw new ArgumentException("前序任务id非法：Guid.Empty");
+                if (dep <= 0)
+                    throw new ArgumentException($"前序任务id非法(须为正整数)：{dep}");
                 if (await tasks.GetAsync(dep, ct).ConfigureAwait(false) is null)
                     throw new ArgumentException($"前序任务不存在: {dep}");
                 //新卡不可能已成环(尚无人引用它)，此处仅保证引用有效
@@ -46,7 +50,7 @@ internal sealed class PMTools(ITaskStore tasks, Func<int?> currentAppProvider, D
 
     [Description("审计迭代：修改Todo卡的标题与设计描述。仅Todo状态可改——派工后设计冻结，需改动请先请用户把卡拖回Todo。不改变状态、不触发执行")]
     public async Task<AITaskView> UpdateTaskDesign(
-        [Description("任务id")] Guid id,
+        [Description("任务id")] int id,
         [Description("新标题")] string title,
         [Description("新设计文档(Markdown)")] string description,
         CancellationToken ct = default)
@@ -65,17 +69,20 @@ internal sealed class PMTools(ITaskStore tasks, Func<int?> currentAppProvider, D
 
     [Description("查询当前应用的任务列表(自动按当前应用过滤，可按状态/标签筛选)。汇报进展前先调用取最新状态；AppRef/TouchedModels为\"名称(ID)\"形式")]
     public async Task<IList<AITaskView>> QueryTasks(
-        [Description("按状态过滤：Todo/Doing/WaitingForHuman/Done/Failed；null=全部")] AITaskStatus? status = null,
-        [Description("按标签过滤：Feature/BugFix；null=全部")] AITaskTag? tag = null,
+        [Description("按状态过滤：Todo/Doing/WaitingForHuman/Done/Failed；null=全部")]
+        AITaskStatus? status = null,
+        [Description("按标签过滤：Feature/BugFix；null=全部")]
+        AITaskTag? tag = null,
         CancellationToken ct = default)
     {
         var all = await tasks.QueryAsync(status, RequireAppId(), ct).ConfigureAwait(false);
         return all.Select(ToView).ToList();
     }
 
-    [Description("获取任务详情(含Plan逐步状态/Reason/Question/Result/Attempt)。可向用户念读并解释Question、给处置建议；回答必须由用户在看板卡片填写，严禁代答。AppRef/TouchedModels为\"名称(ID)\"形式，念读须沿用")]
+    [Description(
+        "获取任务详情(含Plan逐步状态/Reason/Question/Result/Attempt)。可向用户念读并解释Question、给处置建议；回答必须由用户在看板卡片填写，严禁代答。AppRef/TouchedModels为\"名称(ID)\"形式，念读须沿用")]
     public async Task<AITaskView?> GetTask(
-        [Description("任务id")] Guid id,
+        [Description("任务id")] int id,
         CancellationToken ct = default)
     {
         var task = await tasks.GetAsync(id, ct).ConfigureAwait(false);
@@ -83,7 +90,7 @@ internal sealed class PMTools(ITaskStore tasks, Func<int?> currentAppProvider, D
     }
 
     private int RequireAppId() => currentAppProvider()
-        ?? throw new InvalidOperationException("当前无激活应用：请在AI Designer顶部工具栏选择应用，或打开该应用的模型设计器");
+                                  ?? throw new InvalidOperationException("当前无激活应用：请在AI Designer顶部工具栏选择应用，或打开该应用的模型设计器");
 
     private AITaskView ToView(AITask task) => new()
     {
@@ -125,7 +132,7 @@ internal sealed class PMTools(ITaskStore tasks, Func<int?> currentAppProvider, D
 /// PM无模型读取工具，工具结果即其工作区事实来源；其余字段与AITask对齐供念读解释。SessionId等会话管线字段不下发</summary>
 internal sealed class AITaskView
 {
-    public Guid Id { get; init; }
+    public int Id { get; init; }
     public string Title { get; init; } = "";
     public string? Description { get; init; }
     public AITaskTag Tag { get; init; }
@@ -134,7 +141,7 @@ internal sealed class AITaskView
     public string AppRef { get; init; } = "";
 
     public AITaskStatus Status { get; init; }
-    public List<Guid> DependsOn { get; init; } = [];
+    public List<int> DependsOn { get; init; } = [];
     public int Attempt { get; init; }
     public int MaxAttempt { get; init; }
     public WaitReason? Reason { get; init; }
