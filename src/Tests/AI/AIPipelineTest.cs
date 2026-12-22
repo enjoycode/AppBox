@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using AppBoxCore;
 using AppBoxDesign.AI;
+using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using NUnit.Framework;
 
@@ -168,7 +169,10 @@ internal class AIPipelineTest
     #region ====TaskWorkflow状态机(脚本化ChatClient)====
 
     private static AITask NewDoingTask() =>
-        new() { Title = "实现订单模块", Description = "设计文档", Tag = AITaskTag.Feature, AppId = 7, Status = AITaskStatus.Doing };
+        new()
+        {
+            Title = "实现订单模块", Description = "设计文档", Tag = AITaskTag.Feature, AppId = 7, Status = AITaskStatus.Doing
+        };
 
     private const string TwoStepPlan =
         "[{\"index\":0,\"targetType\":\"Enum\",\"targetModels\":[\"Gender\"],\"isNew\":true,\"designPoints\":\"枚举先行\"}," +
@@ -230,7 +234,8 @@ internal class AIPipelineTest
     [Test]
     public async Task Workflow_OutOfDomainPlan_Rejected()
     {
-        var bad = "[{\"index\":0,\"targetType\":\"Workflow\",\"targetModels\":[\"Flow1\"],\"isNew\":true,\"designPoints\":\"域外\"}]";
+        var bad =
+            "[{\"index\":0,\"targetType\":\"Workflow\",\"targetModels\":[\"Flow1\"],\"isNew\":true,\"designPoints\":\"域外\"}]";
         _script = _ => bad;
         var task = NewDoingTask();
         await _tasks.UpsertAsync(task);
@@ -313,6 +318,25 @@ internal class AIPipelineTest
 
     #endregion
 
+    [Test]
+    public void SessionStoreLoadClearsLegacyResponseConversationId()
+    {
+        //根治回归：历史版本把响应ID(resp_...)当conversationId落盘，MAF据此previous_response_id续链并摘除本地历史；
+        //读入时必须清理非conv_历史ID(否则引擎响应过期即永久404)；真实conv_会话ID原样保留。
+        var agent = new ChatClientAgent(new ScriptedChatClient(_ => "OK"), new ChatClientAgentOptions { Name = "T" });
+        var path = Path.Combine(_dir, "sessions", "legacy.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, """{"conversationId": "resp_deadbeef0123456789"}""");
+
+        var loaded = _sessions.LoadAsync(agent, "legacy").GetAwaiter().GetResult();
+        Assert.That(loaded, Is.Not.Null, "历史形态会话应能读入");
+        Assert.That((loaded as ChatClientAgentSession)?.ConversationId, Is.Null.Or.Empty, "resp_历史响应ID应被清理");
+
+        File.WriteAllText(path, """{"conversationId": "conv_keep123"}""");
+        var kept = _sessions.LoadAsync(agent, "legacy").GetAwaiter().GetResult();
+        Assert.That((kept as ChatClientAgentSession)?.ConversationId, Is.EqualTo("conv_keep123"), "conv_会话ID应保留");
+    }
+
     /// <summary>脚本化IChatClient桩：按最后一条用户消息文本路由固定应答；流式路径复用同一应答</summary>
     private sealed class ScriptedChatClient(Func<string, string> responder) : IChatClient
     {
@@ -331,9 +355,7 @@ internal class AIPipelineTest
 
         public object? GetService(Type serviceType, object? serviceKey = null) => null;
 
-        public void Dispose()
-        {
-        }
+        public void Dispose() { }
 
         private static string LastUserText(IEnumerable<ChatMessage> messages)
         {
@@ -344,6 +366,7 @@ internal class AIPipelineTest
                     continue;
                 text = string.Concat(message.Contents.OfType<TextContent>().Select(t => t.Text));
             }
+
             return text;
         }
     }

@@ -95,6 +95,12 @@ internal sealed class ExpertAgentFactory : IDisposable
             {
                 Instructions = GetInstructions(kind),
                 Temperature = 0.2f,
+                //推理High档+摘要输出(与PM同据：Splash忽略summary且默认档即high；可移植跨提供者)。
+                Reasoning = new ReasoningOptions
+                {
+                    Effort = ReasoningEffort.High,
+                    Output = ReasoningOutput.Summary,
+                },
             },
         };
         if (provider is not null)

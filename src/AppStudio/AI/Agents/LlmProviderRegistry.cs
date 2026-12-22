@@ -2,6 +2,7 @@ using System.ClientModel;
 using System.Text.Json;
 using Microsoft.Extensions.AI;
 using OpenAI;
+using OpenAI.Responses;
 
 namespace AppBoxDesign.AI;
 
@@ -147,8 +148,16 @@ internal sealed class LlmProviderRegistry
             var openAIClient = new OpenAIClient(new ApiKeyCredential(config.ApiKey),
                 new OpenAIClientOptions { Endpoint = new Uri(config.Url) });
 #pragma warning disable OPENAI001
-            var client = openAIClient.GetResponsesClient().AsIChatClient(config.Model);
+#pragma warning disable MAAI001
+            //store=false无状态模式：服务端不留存响应，适配器亦不再把响应ID回显为ConversationId。
+            //否则MAF会把会话当作"服务端管历史"：摘除本地历史、每轮携带previous_response_id续链——
+            //引擎侧响应存储一旦过期/淘汰/重启即永久404(previous_response_not_found)且会话无法自愈。
+            //无状态模式每轮全量重放本地历史，天然免疫响应过期与提供者切换；
+            //includeReasoningEncryptedContent保证推理项可参与无状态多轮(引擎不校验推理项ID，已实测)。
+            var client = openAIClient.GetResponsesClient()
+                .AsIChatClientWithStoredOutputDisabled(config.Model, includeReasoningEncryptedContent: true);
 #pragma warning restore OPENAI001
+#pragma warning restore MAAI001
             _clients[name] = client;
             return client;
         }

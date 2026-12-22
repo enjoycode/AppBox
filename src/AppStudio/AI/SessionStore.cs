@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 using Microsoft.Agents.AI;
 
@@ -27,7 +28,9 @@ internal sealed class SessionStore(string? directory = null)
             return null;
         try
         {
-            var element = JsonDocument.Parse(await File.ReadAllTextAsync(path, ct).ConfigureAwait(false)).RootElement.Clone();
+            var element = JsonDocument.Parse(await File.ReadAllTextAsync(path, ct).ConfigureAwait(false)).RootElement
+                .Clone();
+            element = ClearLegacyConversationId(element);
             //序列化选项必须交给agent默认(多态契约)，仅文件落盘用本类排版选项
             return await agent.DeserializeSessionAsync(element, cancellationToken: ct).ConfigureAwait(false);
         }
@@ -37,6 +40,51 @@ internal sealed class SessionStore(string? directory = null)
             TryDelete(path);
             return null;
         }
+    }
+
+    /// <summary>
+    /// 迁移清理：历史版本经AsIChatClient接入时，适配器把响应ID(resp_...)回显为ConversationId并随会话落盘，
+    /// MAF据此判定"服务端管历史"——摘除本地历史提供者、每轮携带previous_response_id续链；
+    /// 引擎侧响应存储一旦过期/淘汰/重启即永久404(previous_response_not_found)且会话无法自愈。
+    /// 客户端已改store=false无状态模式(AsIChatClientWithStoredOutputDisabled，不再产生ConversationId、本地历史全量重放)，
+    /// 故读入时将非conv_的历史ID置空以恢复本地历史；真实conv_会话ID(OpenAI Conversations)原样保留。
+    /// ChatClientAgentSession.ConversationId的setter为internal，只能在反序列化前于JSON层清理。
+    /// </summary>
+    private static JsonElement ClearLegacyConversationId(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object ||
+            !root.TryGetProperty("conversationId", out var idProperty) ||
+            idProperty.ValueKind != JsonValueKind.String)
+        {
+            return root;
+        }
+
+        var id = idProperty.GetString();
+        if (string.IsNullOrWhiteSpace(id) || id.StartsWith("conv_", StringComparison.OrdinalIgnoreCase))
+        {
+            return root;
+        }
+
+        var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            writer.WriteStartObject();
+            foreach (var property in root.EnumerateObject())
+            {
+                if (property.NameEquals("conversationId"))
+                {
+                    writer.WriteNull(property.Name);
+                }
+                else
+                {
+                    property.WriteTo(writer);
+                }
+            }
+
+            writer.WriteEndObject();
+        }
+
+        return JsonDocument.Parse(stream.ToArray()).RootElement.Clone();
     }
 
     /// <summary>agent.SerializeSessionAsync(默认选项保多态契约) → JsonElement → 排版写文件(临时文件+原子替换)</summary>
@@ -50,6 +98,7 @@ internal sealed class SessionStore(string? directory = null)
         {
             await JsonSerializer.SerializeAsync(stream, element, WriteOptions, ct).ConfigureAwait(false);
         }
+
         File.Move(tmpPath, path, true);
     }
 

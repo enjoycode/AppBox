@@ -79,9 +79,11 @@ internal static class ProjectManagerAgent
 
     private static AIAgent Build()
     {
-        var context = _context ?? throw new InvalidOperationException("ProjectManagerAgent尚未初始化(AIRuntime.Initialize未调用)");
+        var context = _context ??
+                      throw new InvalidOperationException("ProjectManagerAgent尚未初始化(AIRuntime.Initialize未调用)");
         var registry = AIRuntime.Providers; //配置面懒建保证可用(Build必在AIRuntime.Initialize/InitializeForTests之后)
-        var tools = new PMTools(AIRuntime.Tasks!, () => ((DesignStore)context.DesignUIService).ActiveAppId.Value, context);
+        var tools = new PMTools(AIRuntime.Tasks!, () => ((DesignStore)context.DesignUIService).ActiveAppId.Value,
+            context);
         return new ChatClientAgent(registry.GetChatClient(registry.GetBinding(BindingKey)), new ChatClientAgentOptions
         {
             Name = "ProjectManager",
@@ -90,6 +92,13 @@ internal static class ProjectManagerAgent
                 Instructions = INSTRUCTIONS,
                 Temperature = 0.4f,
                 AllowMultipleToolCalls = true,
+                //推理High档+要求输出摘要：适配器映射为reasoning.summary=concise，落盘与重放的始终只是summary字段(GetSummaryText)。
+                //Splash忽略summary且默认档即high——此为正确性与可移植配置(直连OpenAI官方时获得简略摘要)。
+                Reasoning = new ReasoningOptions
+                {
+                    Effort = ReasoningEffort.High,
+                    Output = ReasoningOutput.Summary,
+                },
                 Tools =
                 [
                     AIFunctionFactory.Create(tools.CreateTask),
