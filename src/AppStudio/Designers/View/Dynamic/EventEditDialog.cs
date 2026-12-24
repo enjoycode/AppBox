@@ -7,6 +7,7 @@ namespace AppBoxDesign;
 internal sealed class EventEditDialog : Dialog
 {
     public EventEditDialog(DesignElement element, LiveEventMeta eventMeta)
+        : base(element.Window)
     {
         Title.Value = "Event Action Edit";
         Width = 580;
@@ -102,14 +103,14 @@ internal sealed class EventEditDialog : Dialog
         }
         catch (Exception)
         {
-            Notification.Error($"Can't find event action: {actionName}");
+            Window.NotifyError( $"Can't find event action: {actionName}");
             SwitchActionEditor(null);
             return;
         }
 
         if (!EventEditor.TryGetEditor(actionName, out var creator))
         {
-            Notification.Error($"Can't find event editor: {actionName}");
+            Window.NotifyError( $"Can't find event editor: {actionName}");
             SwitchActionEditor(null);
             return;
         }

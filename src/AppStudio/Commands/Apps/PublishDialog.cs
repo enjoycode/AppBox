@@ -5,6 +5,7 @@ namespace AppBoxDesign;
 internal sealed class PublishDialog : Dialog
 {
     public PublishDialog(DesignContext context)
+        : base(context.HostWindow)
     {
         Width = 500;
         Height = 300;
@@ -45,7 +46,7 @@ internal sealed class PublishDialog : Dialog
         }
         catch (Exception ex)
         {
-            Notification.Error($"加载模型变更失败:{ex.Message}");
+            Window.NotifyError( $"加载模型变更失败:{ex.Message}");
         }
     }
 
@@ -61,11 +62,11 @@ internal sealed class PublishDialog : Dialog
         try
         {
             await PublishCommand.Publish(_context, _changes, "commit message");
-            Notification.Success("发布成功");
+            Window.NotifySuccess( "发布成功");
         }
         catch (Exception ex)
         {
-            Notification.Error($"发布失败: {ex.Message}");
+            Window.NotifyError( $"发布失败: {ex.Message}");
         }
     }
 }

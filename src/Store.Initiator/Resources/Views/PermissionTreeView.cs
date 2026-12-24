@@ -39,7 +39,7 @@ public sealed class PermissionTreeView : View
         }
         catch(Exception ex)
         {
-            Notification.Error($"无法加载权限树: {ex.Message}");
+            Window.NotifyError( $"无法加载权限树: {ex.Message}");
         }
     }
     
@@ -153,7 +153,7 @@ public sealed class PermissionTreeView : View
         }
         catch(Exception ex)
         {
-            Notification.Error($"保存权限失败: {ex.Message}");
+            Window.NotifyError( $"保存权限失败: {ex.Message}");
         }
     }
 

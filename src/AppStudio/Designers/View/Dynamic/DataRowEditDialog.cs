@@ -7,6 +7,7 @@ namespace AppBoxDesign;
 internal sealed class DataRowEditDialog : Dialog
 {
     public DataRowEditDialog(DesignContext designContext, DesignController designController, LiveState state)
+        : base(designContext.HostWindow)
     {
         Title.Value = "DataRow Settings";
         Width = 630;

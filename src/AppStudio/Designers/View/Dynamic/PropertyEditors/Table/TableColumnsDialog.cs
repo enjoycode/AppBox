@@ -9,6 +9,7 @@ using TreeNodeType = TreeNode<TableColumnSettings>;
 internal sealed class TableColumnsDialog : Dialog
 {
     public TableColumnsDialog(List<TableColumnSettings> list, DesignElement element)
+        : base(element.Window)
     {
         Title.Value = "Table Columns";
         Width = 580;

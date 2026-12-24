@@ -13,7 +13,7 @@ internal sealed class ImportCommand : DesignCommand
 
     public async void Execute()
     {
-        var files = await FileDialog.OpenFileAsync(new OpenFileOptions()
+        var files = await Context.HostWindow.OpenFileAsync(new OpenFileOptions()
         {
             Title = "Import Application",
             MaxFileSize = int.MaxValue,
@@ -38,7 +38,7 @@ internal sealed class ImportCommand : DesignCommand
         catch (Exception e)
         {
             await DeleteTempFiles(extLibs, codes);
-            Notification.Error($"Read app package failed: {e.Message}");
+            Context.HostWindow.NotifyError( $"Read app package failed: {e.Message}");
             return;
         }
 
@@ -47,7 +47,7 @@ internal sealed class ImportCommand : DesignCommand
         if (!CheckDataStoreExists(appPkg, out var notExists))
         {
             await DeleteTempFiles(extLibs, codes);
-            Notification.Error($"Data store: [{notExists!.Name}]-[{notExists.Kind}] not exists");
+            Context.HostWindow.NotifyError( $"Data store: [{notExists!.Name}]-[{notExists.Kind}] not exists");
             return;
         }
 
@@ -56,7 +56,7 @@ internal sealed class ImportCommand : DesignCommand
         if (existsAppNode != null && existsAppNode.Model.Id != appPkg.Application.Id)
         {
             await DeleteTempFiles(extLibs, codes);
-            Notification.Error($"App exists but id not same, Please rename existing app first.");
+            Context.HostWindow.NotifyError( $"App exists but id not same, Please rename existing app first.");
             return;
         }
 
@@ -71,7 +71,7 @@ internal sealed class ImportCommand : DesignCommand
         }
         catch (Exception e)
         {
-            Notification.Error($"Import app error: {e.Message}");
+            Context.HostWindow.NotifyError( $"Import app error: {e.Message}");
         }
         finally
         {

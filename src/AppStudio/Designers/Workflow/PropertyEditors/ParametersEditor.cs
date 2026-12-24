@@ -41,6 +41,7 @@ internal sealed class ParametersEditor : ListEditorBase<WorkflowParameter>
     private sealed class ParameterDialog : Dialog
     {
         public ParameterDialog(DesignContext context, WorkflowParameter parameter, bool isNew)
+            : base(context.HostWindow)
         {
             Title.Value = isNew ? "Add" : "Edit";
             Width = 400;

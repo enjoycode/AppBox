@@ -6,6 +6,7 @@ namespace AppBoxDesign;
 internal sealed class NewViewDialog : Dialog
 {
     public NewViewDialog(DesignContext designContext)
+        : base(designContext.HostWindow)
     {
         _designContext = designContext;
         Width = 300;

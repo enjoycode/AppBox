@@ -38,7 +38,7 @@ internal sealed class Commands
         UsagesCommand = new FindUsagesCommand(designContext);
         DependencyCommand = new DependencyCommand(designContext);
         AIDesignerCommand = new AIDesignerCommand(designContext);
-        NotImplCommand = () => Notification.Error("暂未实现");
+        NotImplCommand = () => designContext.HostWindow.NotifyError( "暂未实现");
     }
 
     public readonly NewAppCommand NewAppCommand;

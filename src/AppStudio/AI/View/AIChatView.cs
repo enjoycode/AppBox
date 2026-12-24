@@ -64,7 +64,7 @@ internal sealed class AIChatView : View
     /// <summary>历史按钮(ChatInputView)：弹出会话归档列表；选中恢复后切回旧会话、清空消息区并回放其存档历史续聊</summary>
     private async void OnShowSessionHistory()
     {
-        var dlg = new SessionHistoryDialog(ProjectManagerAgent.ListArchivedSessions(_appId));
+        var dlg = new SessionHistoryDialog(Window, ProjectManagerAgent.ListArchivedSessions(_appId));
         if (await dlg.ShowAsync() != DialogResult.OK || dlg.RestoreFileName is not { } fileName)
             return;
 

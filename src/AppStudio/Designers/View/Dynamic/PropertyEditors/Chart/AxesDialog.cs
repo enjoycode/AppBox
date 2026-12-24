@@ -7,6 +7,7 @@ namespace AppBoxDesign.PropertyEditors;
 internal sealed class AxesDialog : Dialog
 {
     public AxesDialog(List<ChartAxisSettings> list, DesignElement element)
+        : base(element.Window)
     {
         Title.Value = "Chart Axes";
         Width = 580;

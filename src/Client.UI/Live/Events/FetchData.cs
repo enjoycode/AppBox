@@ -31,13 +31,13 @@ public sealed class FetchData : IEventAction, IBinSerializable
         var state = liveContext.FindState(DataSource);
         if (state == null)
         {
-            Notification.Error($"Can't find state: {DataSource}");
+            liveContext.Window.NotifyError( $"Can't find state: {DataSource}");
             return;
         }
 
         if (state.Value is not LiveDataTable ds)
         {
-            Notification.Error($"Value is not a DataTable: {DataSource}");
+            liveContext.Window.NotifyError( $"Value is not a DataTable: {DataSource}");
             return;
         }
 

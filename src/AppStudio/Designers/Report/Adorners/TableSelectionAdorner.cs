@@ -72,7 +72,7 @@ internal sealed class TableSelectionAdorner : DesignAdorner, ISelectionAdorner
             {
                 Bounds = Rect.FromLTWH(x + column.Size.FPixels - ReportDesignSettings.HandleSize / 2, -OFFSET,
                     ReportDesignSettings.HandleSize, OFFSET),
-                Cursor = Cursors.ResizeLR,
+                Cursor = AdornerCursors?.ResizeLR,
                 Target = column
             };
             ls.Add(resizeHandle);
@@ -88,7 +88,7 @@ internal sealed class TableSelectionAdorner : DesignAdorner, ISelectionAdorner
             {
                 Bounds = Rect.FromLTWH(-OFFSET, y + row.Size.FPixels - ReportDesignSettings.HandleSize / 2,
                     OFFSET, ReportDesignSettings.HandleSize),
-                Cursor = Cursors.ResizeUD,
+                Cursor = AdornerCursors?.ResizeUD,
                 Target = row
             };
             ls.Add(resizeHandle);
@@ -99,7 +99,7 @@ internal sealed class TableSelectionAdorner : DesignAdorner, ISelectionAdorner
         var moveHandle = new MoveTableHandle()
         {
             Bounds = Rect.FromLTWH(-OFFSET, -OFFSET, OFFSET, OFFSET),
-            Cursor = Cursors.Hand,
+            Cursor = AdornerCursors?.Hand,
         };
         ls.Add(moveHandle);
 
@@ -195,13 +195,13 @@ internal sealed class TableSelectionAdorner : DesignAdorner, ISelectionAdorner
     private abstract class HandleBase : IElement
     {
         public Rect Bounds { get; init; }
-        public Cursor Cursor { get; init; } = null!;
+        public Cursor? Cursor { get; init; }
 
         public bool HitTest(Point pt, ref Cursor? cursor)
         {
             if (Bounds.Contains(pt))
             {
-                cursor = Cursor;
+                if (Cursor is { } hitCursor) cursor = hitCursor; //光标服务不可用时不覆盖（回落上级默认）
                 return true;
             }
 

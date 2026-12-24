@@ -66,7 +66,7 @@ public sealed class MetricLineChart : View
         }
         catch (Exception ex)
         {
-            Notification.Error(ex.Message);
+            Window.NotifyError( ex.Message);
         }
     }
 

@@ -48,6 +48,18 @@ public sealed class SerializationTest
     }
 
     [Test]
+    public void DesignTypeSerializerRegisterIsIdempotent()
+    {
+        //SerializationTest/DesignContext/DesignService 等静态构造入口各自调用 Register；
+        //同进程第二次起必须为 no-op——修复前抛 ArgumentException → 调用方 TypeInitializationException 毒化
+        Assert.DoesNotThrow(static () =>
+        {
+            AppBoxDesign.DesignTypeSerializer.Register();
+            AppBoxDesign.DesignTypeSerializer.Register();
+        });
+    }
+
+    [Test]
     public void MessageStreamTest()
     {
         const string src = "h中😀";

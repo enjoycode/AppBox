@@ -11,7 +11,7 @@ internal sealed class CheckoutCommand : DesignCommand
         var selectedNode = DesignStore.TreeController.FirstSelectedNode;
         if (selectedNode == null)
         {
-            Notification.Error("请先选择待签出节点");
+            Context.HostWindow.NotifyError( "请先选择待签出节点");
             return;
         }
 
@@ -22,7 +22,7 @@ internal sealed class CheckoutCommand : DesignCommand
             nodeType != DesignNodeType.ModelRootNode &&
             nodeType != DesignNodeType.DataStoreNode)
         {
-            Notification.Error("无法签出该类型节点");
+            Context.HostWindow.NotifyError( "无法签出该类型节点");
             return;
         }
 
@@ -30,11 +30,11 @@ internal sealed class CheckoutCommand : DesignCommand
         {
             await Checkout(selectedNode.Data);
             //TODO:判断返回结果刷新
-            Notification.Success($"签出节点[{selectedNode.Data.Label}]成功");
+            Context.HostWindow.NotifySuccess( $"签出节点[{selectedNode.Data.Label}]成功");
         }
         catch (Exception ex)
         {
-            Notification.Error($"签出节点[{selectedNode.Data.Label}]失败: {ex.Message}");
+            Context.HostWindow.NotifyError( $"签出节点[{selectedNode.Data.Label}]失败: {ex.Message}");
         }
     }
     

@@ -6,7 +6,8 @@ namespace AppBoxDesign;
 
 internal sealed class ValueStateEditDialog : Dialog
 {
-    public ValueStateEditDialog(LiveState state)
+    public ValueStateEditDialog(UIWindow? window, LiveState state)
+        : base(window)
     {
         Title.Value = "State Settings";
         Width = 500;
@@ -71,7 +72,7 @@ internal sealed class ValueStateEditDialog : Dialog
             }
             catch (Exception)
             {
-                Notification.Warn("无法解析表达式");
+                Window.NotifyWarn( "无法解析表达式");
                 return ValueTask.FromResult(true);
             }
         }
@@ -92,7 +93,7 @@ internal sealed class ValueStateEditDialog : Dialog
         }
         catch (Exception e)
         {
-            Notification.Warn($"无法将文本转换为指定的值: {e.Message}");
+            Window.NotifyWarn( $"无法将文本转换为指定的值: {e.Message}");
             return ValueTask.FromResult(true);
         }
 

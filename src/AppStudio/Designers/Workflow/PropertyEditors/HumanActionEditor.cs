@@ -18,14 +18,14 @@ internal sealed class HumanActionEditor : ListEditorBase<HumanAction>
     protected override async void OnAdd()
     {
         State<string> actionName = "";
-        var result = await Dialog.ShowTextInputAsync("Add HumanAction", "Name:", actionName);
+        var result = await Window.ShowTextInputDialogAsync("Add HumanAction", "Name:", actionName);
         if (result != DialogResult.OK)
             return;
 
         //判断名称是否已存在
         if (HumanNode.Actions.Any(t => t.Name == actionName.Value))
         {
-            Notification.Error($"Action already exists: {actionName.Value}");
+            Window.NotifyError( $"Action already exists: {actionName.Value}");
             return;
         }
 
@@ -46,7 +46,7 @@ internal sealed class HumanActionEditor : ListEditorBase<HumanAction>
             return;
         var action = DataSources[SelectedIndex.Value];
         State<string> actionName = action.Name;
-        var result = await Dialog.ShowTextInputAsync("Edit HumanAction", "Name:", actionName);
+        var result = await Window.ShowTextInputDialogAsync("Edit HumanAction", "Name:", actionName);
         if (result != DialogResult.OK)
             return;
 
@@ -56,7 +56,7 @@ internal sealed class HumanActionEditor : ListEditorBase<HumanAction>
         //判断名称是否已存在
         if (HumanNode.Actions.Any(t => t.Name == actionName.Value))
         {
-            Notification.Error($"Action already exists: {actionName.Value}");
+            Window.NotifyError( $"Action already exists: {actionName.Value}");
             return;
         }
 

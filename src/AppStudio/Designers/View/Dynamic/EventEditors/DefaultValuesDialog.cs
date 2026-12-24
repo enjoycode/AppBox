@@ -9,7 +9,8 @@ namespace AppBoxDesign.EventEditors;
 /// </summary>
 internal sealed class DefaultValuesDialog : Dialog
 {
-    public DefaultValuesDialog(CreateRowParameter createRowParameter)
+    public DefaultValuesDialog(UIWindow? window, CreateRowParameter createRowParameter)
+        : base(window)
     {
         Width = 580;
         Height = 430;
@@ -68,7 +69,7 @@ internal sealed class DefaultValuesDialog : Dialog
         _createRowParameter.DefaultValues.Clear();
         var newDefaultValues = _dgController.DataSource!;
         foreach (var item in newDefaultValues)
-            item.ParseExpression();
+            item.ParseExpression(Window);
         _createRowParameter.DefaultValues.AddRange(newDefaultValues.Select(t => t.Target));
 
         return base.OnClosing(result);
@@ -92,7 +93,7 @@ internal sealed class DefaultValuesDialog : Dialog
             set => Target.TargetFieldName = value;
         }
 
-        public void ParseExpression()
+        public void ParseExpression(UIWindow? window) //嵌套包装类无widget上下文，窗口由调用方传入
         {
             var code = $"using System;static class E{{static object? M(){{return {ValueExpression};}}}}";
             try
@@ -103,7 +104,7 @@ internal sealed class DefaultValuesDialog : Dialog
             catch (Exception)
             {
                 Target.DefaultValue = null;
-                Notification.Warn($"无法解析表达式: {ValueExpression}");
+                window.NotifyWarn( $"无法解析表达式: {ValueExpression}");
             }
         }
     }

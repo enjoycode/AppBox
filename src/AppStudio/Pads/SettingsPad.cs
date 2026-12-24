@@ -92,7 +92,7 @@ internal sealed class SettingsPad : View
 
     private async void DeleteProvider(LlmProviderConfig config)
     {
-        var result = await Dialog.ShowConfirmAsync("删除提供者", $"确定删除 {config.Name} ？");
+        var result = await Window.ShowConfirmDialogAsync("删除提供者", $"确定删除 {config.Name} ？");
         if (result == DialogResult.OK)
             Run(() => Providers.Unregister(config.Name));
     }
@@ -104,7 +104,7 @@ internal sealed class SettingsPad : View
         State<string> apiKey = editing?.ApiKey ?? "local";
         State<string> model = editing?.Model ?? string.Empty;
 
-        Dialog.Show(editing is null ? "添加提供者" : "编辑提供者",
+        Window.ShowDialog(editing is null ? "添加提供者" : "编辑提供者",
             _ => new Container
             {
                 Padding = EdgeInsets.All(20),
@@ -143,7 +143,7 @@ internal sealed class SettingsPad : View
         if (string.IsNullOrWhiteSpace(name.Value) || string.IsNullOrWhiteSpace(url.Value) ||
             string.IsNullOrWhiteSpace(model.Value))
         {
-            Notification.Error("名称/URL/模型不能为空");
+            Window.NotifyError( "名称/URL/模型不能为空");
             return;
         }
 
@@ -167,7 +167,7 @@ internal sealed class SettingsPad : View
         }
         catch (Exception e)
         {
-            Notification.Error(e.Message);
+            Window.NotifyError( e.Message);
         }
     }
 }

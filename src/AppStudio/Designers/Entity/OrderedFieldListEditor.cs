@@ -56,7 +56,7 @@ internal sealed class OrderedFieldListEditor : SingleChildWidget
 
     private async void OnAdd()
     {
-        var dlg = new NewOrderedFieldDialog(_sqlStoreOptions.Owner);
+        var dlg = new NewOrderedFieldDialog(Window, _sqlStoreOptions.Owner);
         var dlgResult = await dlg.ShowAsync();
         if (dlgResult != DialogResult.OK) return;
 

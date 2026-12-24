@@ -62,7 +62,7 @@ public sealed class WorkflowTaskView : View
         if (_form != null)
         {
             try { await _form.BeforeSubmit(action); }
-            catch (Exception ex) { Notification.Error($"BeforeSubmit error: {ex.Message}"); }
+            catch (Exception ex) { Window.NotifyError( $"BeforeSubmit error: {ex.Message}"); }
         }
 
         try
@@ -71,6 +71,6 @@ public sealed class WorkflowTaskView : View
                 action.Name, _memo.Value);
             dialog.Close(DialogResult.OK);
         }
-        catch (Exception ex) { Notification.Error($"Submit error: {ex.Message}"); }
+        catch (Exception ex) { Window.NotifyError( $"Submit error: {ex.Message}"); }
     }
 }

@@ -1,5 +1,7 @@
 using Microsoft.Extensions.AI;
 
+namespace AppBoxDesign.AI;
+
 /// <summary>
 /// 把图片工具结果中转给模型。
 /// 当前 Responses API 适配器（Microsoft.Extensions.AI.OpenAI）会丢弃 FunctionResultContent 中的
@@ -7,6 +9,7 @@ using Microsoft.Extensions.AI;
 /// 图片工具结果替换为一段简短文本提示，图片本身紧随其后以用户消息的形式追加，
 /// 适配器会将其转换为 input_image 项，模型即可在同一轮会话中看到图片。
 /// 会话历史保持不变（FunctionResultContent 中仍是原始 DataContent，供 UI 渲染）。
+/// 当前由ExpertAgentFactory仅对视图专家包装（视图专家截图分析功能准备）。
 /// </summary>
 internal sealed class ScreenshotRelayChatClient : DelegatingChatClient
 {

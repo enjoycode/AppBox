@@ -35,6 +35,7 @@ internal sealed class NewCommand : DesignCommand
     private sealed class NewDialog : Dialog
     {
         public NewDialog(DesignContext designContext, string type)
+            : base(designContext.HostWindow)
         {
             _designContext = designContext;
             Width = 300;
@@ -88,7 +89,7 @@ internal sealed class NewCommand : DesignCommand
             }
             catch (Exception e)
             {
-                Notification.Error($"Create error: {e.Message}");
+                _designContext.HostWindow.NotifyError( $"Create error: {e.Message}");
             }
         }
 

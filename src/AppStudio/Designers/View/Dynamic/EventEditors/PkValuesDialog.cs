@@ -8,7 +8,8 @@ namespace AppBoxDesign.EventEditors;
 /// </summary>
 internal sealed class PkValuesDialog : Dialog
 {
-    public PkValuesDialog(FetchRowParameter fetchRowParameter)
+    public PkValuesDialog(UIWindow? window, FetchRowParameter fetchRowParameter)
+        : base(window)
     {
         Width = 580;
         Height = 430;

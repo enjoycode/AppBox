@@ -5,7 +5,8 @@ namespace AppBoxDesign;
 
 internal sealed class RenameDialog : Dialog
 {
-    public RenameDialog(string title, string oldName)
+    public RenameDialog(UIWindow? window, string title, string oldName)
+        : base(window)
     {
         _oldName = oldName;
 
@@ -41,8 +42,8 @@ internal sealed class RenameDialog : Dialog
     protected override void OnShowed()
     {
         var focusable = FocusManager.FindFocusableForward(_newNameTextInput, null);
-        if (focusable != null && Overlay != null)
-            FocusManager.Focus(focusable, Overlay.Window);
+        if (focusable != null && Window is { } window)
+            FocusManager.Focus(focusable, window);
     }
 
     protected override ValueTask<bool> OnClosing(DialogResult result)
@@ -52,19 +53,19 @@ internal sealed class RenameDialog : Dialog
             //这里只作基本有效性检查
             if (string.IsNullOrEmpty(NewName))
             {
-                Notification.Error("New name cannot be empty.");
+                Window.NotifyError( "New name cannot be empty.");
                 return ValueTask.FromResult(true);
             }
 
             if (OldName == NewName)
             {
-                Notification.Error("New name is same as old name.");
+                Window.NotifyError( "New name is same as old name.");
                 return ValueTask.FromResult(true);
             }
 
             if (!CodeUtil.IsValidIdentifier(NewName))
             {
-                Notification.Error("New name is invalid.");
+                Window.NotifyError( "New name is invalid.");
                 return ValueTask.FromResult(true);
             }
         }

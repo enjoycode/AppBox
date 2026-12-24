@@ -46,7 +46,7 @@ public sealed class MetricPieChart : View
         }
         catch (Exception ex)
         {
-            Notification.Error(ex.Message);
+            Window.NotifyError( ex.Message);
         }
     }
 

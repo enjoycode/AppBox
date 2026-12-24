@@ -21,7 +21,7 @@ internal sealed class FindUsagesCommand : DesignCommand
         }
         catch (Exception ex)
         {
-            Notification.Error($"Find usages error: {ex.Message}");
+            Context.HostWindow.NotifyError( $"Find usages error: {ex.Message}");
         }
     }
 

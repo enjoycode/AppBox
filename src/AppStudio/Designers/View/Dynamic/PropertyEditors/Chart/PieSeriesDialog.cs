@@ -9,6 +9,7 @@ namespace AppBoxDesign.PropertyEditors;
 internal sealed class PieSeriesDialog : Dialog
 {
     public PieSeriesDialog(PieSeriesSettings state, DesignElement element)
+        : base(element.Window)
     {
         Title.Value = "Pie Series";
         Width = 400;
@@ -53,7 +54,7 @@ internal sealed class PieSeriesDialog : Dialog
         _element.Data.TryGetPropertyValue(nameof(LiveCartesianChart.DataSource), out var dataSourceValue);
         if (dataSourceValue?.Value.Value is not string dsName || string.IsNullOrEmpty(dsName))
         {
-            Notification.Warn("尚未设置DataSource");
+            Window.NotifyWarn( "尚未设置DataSource");
             return;
         }
 

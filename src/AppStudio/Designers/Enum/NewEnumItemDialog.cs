@@ -5,7 +5,8 @@ namespace AppBoxDesign;
 
 internal sealed class NewEnumItemDialog : Dialog
 {
-    public NewEnumItemDialog(EnumModel model)
+    public NewEnumItemDialog(UIWindow? window, EnumModel model)
+        : base(window)
     {
         Width = 380;
         Height = 280;

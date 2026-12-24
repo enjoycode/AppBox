@@ -90,7 +90,7 @@ internal sealed class EnumDesigner : View, IModelDesigner
 
     private async void OnAddItem(PointerEvent _)
     {
-        var dlg = new NewEnumItemDialog(_enumModel);
+        var dlg = new NewEnumItemDialog(Window, _enumModel);
         var result = await dlg.ShowAsync();
         if (result != DialogResult.OK)
             return;
@@ -98,7 +98,7 @@ internal sealed class EnumDesigner : View, IModelDesigner
         var item = dlg.GetEnumItem();
         if (!CodeUtil.IsValidIdentifier(item.Name) || _enumModel.Items.Any(e => e.Name == item.Name))
         {
-            Notification.Error("Invalid name");
+            Window.NotifyError( "Invalid name");
             return;
         }
 
@@ -112,7 +112,7 @@ internal sealed class EnumDesigner : View, IModelDesigner
         }
         catch (Exception e)
         {
-            Notification.Error($"Create EnumItem error: {e.Message}");
+            Window.NotifyError( $"Create EnumItem error: {e.Message}");
         }
     }
 
@@ -133,7 +133,7 @@ internal sealed class EnumDesigner : View, IModelDesigner
         }
         catch (Exception ex)
         {
-            Notification.Error($"Delete member error: {ex.Message}");
+            Window.NotifyError( $"Delete member error: {ex.Message}");
         }
     }
 
@@ -149,7 +149,7 @@ internal sealed class EnumDesigner : View, IModelDesigner
         }
         catch (Exception ex)
         {
-            Notification.Error($"Find usages error: {ex.Message}");
+            Window.NotifyError( $"Find usages error: {ex.Message}");
             Log.Debug(ex.StackTrace ?? string.Empty);
         }
     }

@@ -42,7 +42,7 @@ public sealed class DeleteData : IEventAction, IBinSerializable
         var state = liveContext.FindState(DataSource);
         if (state == null)
         {
-            Notification.Error($"Can't find state: {DataSource}");
+            liveContext.Window.NotifyError( $"Can't find state: {DataSource}");
             return;
         }
 
@@ -55,7 +55,7 @@ public sealed class DeleteData : IEventAction, IBinSerializable
             return;
         }
 
-        var dlgResult = await Dialog.ShowConfirmAsync("Confirm", ConfirmMessage);
+        var dlgResult = await liveContext.Window.ShowConfirmDialogAsync("Confirm", ConfirmMessage);
         if (dlgResult == DialogResult.Yes)
             RunInternal(liveContext, state);
     }
@@ -83,7 +83,7 @@ public sealed class DeleteData : IEventAction, IBinSerializable
                 //TODO: ***后续刷新操作,暂简单刷新, maybe call NotifyStateChanged
                 dt.Refresh();
 
-                Notification.Success("删除数据成功");
+                liveContext.Window.NotifySuccess( "删除数据成功");
             }
             else
             {
@@ -92,7 +92,7 @@ public sealed class DeleteData : IEventAction, IBinSerializable
         }
         catch (Exception e)
         {
-            Notification.Error($"删除数据错误: {e.Message}");
+            liveContext.Window.NotifyError( $"删除数据错误: {e.Message}");
         }
     }
 }

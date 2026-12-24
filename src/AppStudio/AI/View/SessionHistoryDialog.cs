@@ -9,7 +9,8 @@ namespace AppBoxDesign.AI;
 /// </summary>
 internal sealed class SessionHistoryDialog : Dialog
 {
-    public SessionHistoryDialog(IReadOnlyList<ArchivedSession> archives)
+    public SessionHistoryDialog(UIWindow? window, IReadOnlyList<ArchivedSession> archives)
+        : base(window)
     {
         _archives = archives;
         Title.Value = "Session History";

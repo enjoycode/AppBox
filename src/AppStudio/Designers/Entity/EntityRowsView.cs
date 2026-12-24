@@ -28,7 +28,7 @@ internal sealed class EntityRowsView : View
         }
         catch (Exception e)
         {
-            Notification.Error($"获取实体记录错误: {e.Message}");
+            Window.NotifyError( $"获取实体记录错误: {e.Message}");
         }
     }
 

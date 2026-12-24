@@ -65,6 +65,7 @@ internal sealed class ConditionsEditor : ListEditorBase<FlowLink>
     {
         public ConditionDialog(DesignContext designContext, WorkflowModel workflowModel, ActivityNode node,
             FlowLink link)
+            : base(designContext.HostWindow)
         {
             Title.Value = "Condition Editor";
             Width = 580;
@@ -174,7 +175,7 @@ internal sealed class ConditionsEditor : ListEditorBase<FlowLink>
                 }
                 catch (Exception e)
                 {
-                    Notification.Error($"Can't parse expression: {e.Message}");
+                    Window.NotifyError( $"Can't parse expression: {e.Message}");
                     return true;
                 }
             }

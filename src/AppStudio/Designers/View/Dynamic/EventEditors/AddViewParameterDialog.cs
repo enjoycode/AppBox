@@ -5,7 +5,8 @@ namespace AppBoxDesign.EventEditors;
 
 internal sealed class AddViewParameterDialog : Dialog
 {
-    public AddViewParameterDialog()
+    public AddViewParameterDialog(UIWindow? window)
+        : base(window)
     {
         //TODO:入参传入目标视图，然后加载目标视图的状态参数列表
         Width = 300;

@@ -21,7 +21,7 @@ internal sealed class LiveViewDesigner : View, IModelDesigner
         {
             LiveStateType.DataTable => new DataTableEditDialog(designContext, controller, state),
             LiveStateType.DataRow => new DataRowEditDialog(designContext, controller, state),
-            _ => new ValueStateEditDialog(state)
+            _ => new ValueStateEditDialog(designContext.HostWindow, state)
         };
         DesignSettings.GetEventEditor = static (element, meta) => new EventEditDialog(element, meta);
 
@@ -119,7 +119,7 @@ internal sealed class LiveViewDesigner : View, IModelDesigner
         catch (Exception e)
         {
             Log.Warn($"无法加载动态视图:\n {e.StackTrace}");
-            Notification.Error($"无法加载动态视图: {e.Message}");
+            Window.NotifyError( $"无法加载动态视图: {e.Message}");
         }
     }
 
@@ -167,7 +167,7 @@ internal sealed class LiveViewDesigner : View, IModelDesigner
 
     private async void OnSetBackground(PointerEvent e)
     {
-        var dlg = new BackgroundDialog();
+        var dlg = new BackgroundDialog(Window);
         var dlgResult = await dlg.ShowAsync();
         if (dlgResult != DialogResult.OK) return;
 

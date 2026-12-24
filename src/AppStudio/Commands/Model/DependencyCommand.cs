@@ -24,7 +24,7 @@ internal sealed class DependencyCommand : DesignCommand
         }
         catch (Exception ex)
         {
-            Notification.Error($"Open dependency error: {ex.Message}");
+            Context.HostWindow.NotifyError( $"Open dependency error: {ex.Message}");
         }
     }
 }

@@ -9,6 +9,7 @@ namespace AppBoxDesign;
 internal sealed class NewEntityMemberDialog : Dialog
 {
     public NewEntityMemberDialog(DesignContext designContext, ModelNode modelNode)
+        : base(designContext.HostWindow)
     {
         _designContext = designContext;
         _modelNode = modelNode;
@@ -132,7 +133,7 @@ internal sealed class NewEntityMemberDialog : Dialog
             }
             catch (Exception e)
             {
-                Notification.Error($"GetNewMembers error: {e.Message}");
+                Window.NotifyError( $"GetNewMembers error: {e.Message}");
                 return ValueTask.FromResult(true);
             }
         }

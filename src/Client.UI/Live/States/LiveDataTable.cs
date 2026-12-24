@@ -97,7 +97,7 @@ public sealed class LiveDataTable : ILiveDataTable, IBinSerializable
         }
         catch (Exception e)
         {
-            Notification.Error("填充数据错误: " + e.Message);
+            liveContext.Window.NotifyError( "填充数据错误: " + e.Message);
             return null;
         }
     }

@@ -7,7 +7,8 @@ using TreeNodeType = TreeNode<TableFooterCell>;
 
 internal sealed class TableFooterDialog : Dialog
 {
-    public TableFooterDialog(List<TableFooterCell> list)
+    public TableFooterDialog(UIWindow? window, List<TableFooterCell> list)
+        : base(window)
     {
         Title.Value = "Table Footer";
         Width = 580;

@@ -9,7 +9,7 @@ internal sealed class NewAppCommand : DesignCommand
 
     public async void Execute()
     {
-        var dlg = new NewAppDialog();
+        var dlg = new NewAppDialog(Context.HostWindow);
         var dlgResult = await dlg.ShowAsync();
         if (dlgResult != DialogResult.OK)
             return;
@@ -28,7 +28,7 @@ internal sealed class NewAppCommand : DesignCommand
         }
         catch (Exception e)
         {
-            Notification.Error($"New App error: {e.Message}");
+            Context.HostWindow.NotifyError( $"New App error: {e.Message}");
         }
     }
 
@@ -57,7 +57,8 @@ internal sealed class NewAppCommand : DesignCommand
 
     private sealed class NewAppDialog : Dialog
     {
-        public NewAppDialog()
+        public NewAppDialog(UIWindow? window)
+            : base(window)
         {
             Width = 300;
             Height = 210;

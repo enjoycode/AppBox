@@ -45,7 +45,7 @@ public sealed class EmployeeView : View
         {
             //新建用户
             var userInfo = new UserInfo(forCreate);
-            var res = await Dialog.ShowAsync("新建用户", d => userInfo, BuildDialogFooter,  new(250, 170));
+            var res = await Window.ShowDialogAsync("新建用户", d => userInfo, BuildDialogFooter,  new(250, 170));
             if (res != DialogResult.OK) return;
             try
             {
@@ -54,7 +54,7 @@ public sealed class EmployeeView : View
             }
             catch(Exception ex)
             {
-                Notification.Error($"新建用户失败: {ex.Message}");
+                Window.NotifyError( $"新建用户失败: {ex.Message}");
             }
         }
         else
@@ -67,7 +67,7 @@ public sealed class EmployeeView : View
             }
             catch(Exception ex)
             {
-                Notification.Error($"删除用户失败: {ex.Message}");
+                Window.NotifyError( $"删除用户失败: {ex.Message}");
             }
         }
     }
@@ -77,7 +77,7 @@ public sealed class EmployeeView : View
         if (string.IsNullOrEmpty(emp.Account.Value)) return;
         
         var userInfo = new UserInfo(false, emp.Account.Value);
-        var res = await Dialog.ShowAsync("重置密码", d => userInfo, BuildDialogFooter, new(250, 170));
+        var res = await Window.ShowDialogAsync("重置密码", d => userInfo, BuildDialogFooter, new(250, 170));
         if (res != DialogResult.OK) return;
         
         try
@@ -86,7 +86,7 @@ public sealed class EmployeeView : View
         }
         catch(Exception ex)
         {
-            Notification.Error($"重置密码失败: {ex.Message}");
+            Window.NotifyError( $"重置密码失败: {ex.Message}");
         }
     }
     

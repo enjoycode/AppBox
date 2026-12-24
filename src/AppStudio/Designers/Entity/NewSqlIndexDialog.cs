@@ -8,7 +8,8 @@ namespace AppBoxDesign;
 /// </summary>
 internal sealed class NewSqlIndexDialog : Dialog
 {
-    public NewSqlIndexDialog(SqlStoreOptions sqlStoreOptions)
+    public NewSqlIndexDialog(UIWindow? window, SqlStoreOptions sqlStoreOptions)
+        : base(window)
     {
         _sqlStoreOptions = sqlStoreOptions;
 
@@ -44,13 +45,13 @@ internal sealed class NewSqlIndexDialog : Dialog
         {
             if (string.IsNullOrEmpty(_name.Value))
             {
-                Notification.Error("Name is required");
+                Window.NotifyError( "Name is required");
                 return ValueTask.FromResult(true);
             }
 
             if (_fields.Count == 0)
             {
-                Notification.Error("Fields are required");
+                Window.NotifyError( "Fields are required");
                 return ValueTask.FromResult(true);
             }
         }

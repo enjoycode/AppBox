@@ -108,7 +108,7 @@ internal abstract class DataTableFromServiceEditorBase : View
         }
         catch (Exception)
         {
-            Notification.Error("无法获取服务方法信息");
+            Window.NotifyError( "无法获取服务方法信息");
             return;
         }
 

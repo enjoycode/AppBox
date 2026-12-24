@@ -48,6 +48,7 @@ internal sealed class ReportDataSourcesEditor : ListEditorBase<IDataSource>
     private class ReportDataSourceDialog : Dialog
     {
         public ReportDataSourceDialog(DesignContext designContext, IList<IDataSource> dataSources, int index)
+            : base(designContext.HostWindow)
         {
             Title.Value = "Report DataSource";
             Width = 630;

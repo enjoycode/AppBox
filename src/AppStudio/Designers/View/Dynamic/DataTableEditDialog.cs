@@ -10,6 +10,7 @@ namespace AppBoxDesign;
 internal sealed class DataTableEditDialog : Dialog
 {
     public DataTableEditDialog(DesignContext designContext, DesignController designController, LiveState state)
+        : base(designContext.HostWindow)
     {
         Title.Value = "DataTable Settings";
         Width = 630;

@@ -66,7 +66,7 @@ public sealed class LivePrimitive : ILivePrimitive, IBinSerializable
         if (_value == null) return;
         if (_value is not Expression expression)
         {
-            Notification.Error("状态值非表达式");
+            ctx.Window.NotifyError( "状态值非表达式");
             return;
         }
 
@@ -80,7 +80,7 @@ public sealed class LivePrimitive : ILivePrimitive, IBinSerializable
         }
         catch (Exception)
         {
-            Notification.Error("无法编译表达式");
+            ctx.Window.NotifyError( "无法编译表达式");
         }
     }
 

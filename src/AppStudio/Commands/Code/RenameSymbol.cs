@@ -49,14 +49,14 @@ internal static class RenameSymbol
         }
         else
         {
-            Notification.Error($"暂未实现: {symbol.GetType().Name}");
+            context.HostWindow.NotifyError( $"暂未实现: {symbol.GetType().Name}");
         }
 
         if (!canRename)
             return;
 
         //Show rename dialog and run rename
-        var dlg = new RenameDialog(dlgTitle, symbol.Name);
+        var dlg = new RenameDialog(context.HostWindow, dlgTitle, symbol.Name);
         var dlgResult = await dlg.ShowAsync();
         if (dlgResult != DialogResult.OK) return;
 

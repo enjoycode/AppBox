@@ -120,7 +120,7 @@ internal sealed class EntityDesigner : View, IModelDesigner
         }
         catch (Exception ex)
         {
-            Notification.Error($"新建实体成员错误: {ex.Message}");
+            Window.NotifyError( $"新建实体成员错误: {ex.Message}");
         }
     }
 
@@ -141,7 +141,7 @@ internal sealed class EntityDesigner : View, IModelDesigner
         }
         catch (Exception ex)
         {
-            Notification.Error($"Delete member error: {ex.Message}");
+            Window.NotifyError( $"Delete member error: {ex.Message}");
         }
     }
 
@@ -150,14 +150,14 @@ internal sealed class EntityDesigner : View, IModelDesigner
         if (_selectedMember.Value == null) return;
 
         var oldName = _selectedMember.Value.Name;
-        var dlg = new RenameDialog("Rename Entity Member", oldName);
+        var dlg = new RenameDialog(Window, "Rename Entity Member", oldName);
         var dlgResult = await dlg.ShowAsync();
         if (dlgResult != DialogResult.OK) return;
 
         //先检查成员名称是否存在
         if (_entityModel.GetMember(dlg.NewName, false) != null)
         {
-            Notification.Error("New name is already in use.");
+            Window.NotifyError( "New name is already in use.");
             return;
         }
 
@@ -182,7 +182,7 @@ internal sealed class EntityDesigner : View, IModelDesigner
         }
         catch (Exception ex)
         {
-            Notification.Error($"Find usages error: {ex.Message}");
+            Window.NotifyError( $"Find usages error: {ex.Message}");
             Log.Debug(ex.StackTrace ?? string.Empty);
         }
     }

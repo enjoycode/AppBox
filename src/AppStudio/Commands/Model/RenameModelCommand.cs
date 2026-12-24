@@ -19,7 +19,7 @@ internal sealed class RenameModelCommand : DesignCommand
         var selectedNode = DesignStore.TreeController.FirstSelectedNode;
         if (selectedNode == null)
         {
-            Notification.Error("请先选择待重命名的节点");
+            Context.HostWindow.NotifyError( "请先选择待重命名的节点");
             return;
         }
 
@@ -40,17 +40,17 @@ internal sealed class RenameModelCommand : DesignCommand
                     referenceType = ModelReferenceType.ViewModel;
                     break;
                 default:
-                    Notification.Error("不支持重命名的节点");
+                    Context.HostWindow.NotifyError( "不支持重命名的节点");
                     return;
             }
         }
         else
         {
-            Notification.Error("不支持重命名的节点");
+            Context.HostWindow.NotifyError( "不支持重命名的节点");
             return;
         }
 
-        var dlg = new RenameDialog(GetTitle(referenceType), modelNode.Label.Value);
+        var dlg = new RenameDialog(Context.HostWindow, GetTitle(referenceType), modelNode.Label.Value);
         var dlgResult = await dlg.ShowAsync();
         if (dlgResult != DialogResult.OK) return;
 
@@ -86,11 +86,11 @@ internal sealed class RenameModelCommand : DesignCommand
             //通知刷新受影响的节点
             var designStore = (DesignStore)context.DesignUIService;
             designStore.OnRenameDone(referenceType, modelId.ToString(), affects);
-            Notification.Success("Rename done.");
+            context.HostWindow.NotifySuccess( "Rename done.");
         }
         catch (Exception ex)
         {
-            Notification.Error($"Rename failed: {ex.Message}");
+            context.HostWindow.NotifyError( $"Rename failed: {ex.Message}");
         }
     }
 

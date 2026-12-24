@@ -5,7 +5,8 @@ namespace AppBoxDesign;
 
 internal sealed class NewOrderedFieldDialog : Dialog
 {
-    public NewOrderedFieldDialog(EntityModel entityModel)
+    public NewOrderedFieldDialog(UIWindow? window, EntityModel entityModel)
+        : base(window)
     {
         _entityModel = entityModel;
         Title.Value = "New Indexes Field";
@@ -48,7 +49,7 @@ internal sealed class NewOrderedFieldDialog : Dialog
         {
             if (_selected.Value == null)
             {
-                Notification.Error("You must select a field");
+                Window.NotifyError( "You must select a field");
                 return ValueTask.FromResult(true);
             }
         }

@@ -82,7 +82,7 @@ public sealed class LivePieChart : SingleChildWidget, IDataSourceBinder
             }
             catch (Exception e)
             {
-                Notification.Error($"获取数据集错误: {e.Message}");
+                Window.NotifyError( $"获取数据集错误: {e.Message}");
             }
         }
         else

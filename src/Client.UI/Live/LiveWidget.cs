@@ -30,6 +30,8 @@ public sealed class LiveWidget : DynamicView, ILiveContext
     /// </summary>
     public event Action? OnLoaded;
 
+    UIWindow? ILiveContext.Window => Window;
+
     LiveState? ILiveContext.FindState(string name)
     {
         if (_states == null || _states.Count == 0)
@@ -199,7 +201,7 @@ public sealed class LiveWidget : DynamicView, ILiveContext
         var eventPropInfo = widgetType.GetProperty(eventName, BindingFlags.Public | BindingFlags.Instance);
         if (eventPropInfo == null)
         {
-            Notification.Error($"Can't find event: {widgetType.Name}.{eventName}");
+            Window.NotifyError( $"Can't find event: {widgetType.Name}.{eventName}");
             return;
         }
 

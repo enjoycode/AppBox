@@ -100,6 +100,6 @@ public static class Program
 //     {
 //         // var homePage = (HomePage) (((SingleChildWidget)Root!).Child!);
 //         // homePage.Navigator.Push("db");
-//         Root?.Window.NavigateTo("/db");
+//         Window?.NavigateTo("/db");
 //     }
 // }

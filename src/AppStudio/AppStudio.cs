@@ -57,6 +57,9 @@ public sealed class AppStudio : View
         {
             base.OnMounted();
 
+            //DesignContext 获取宿主窗口；文件对话框等命令/对话框经其路由
+            _designContext.HostWindow = Window;
+
             //Init platform support
             LocalFileSystem.Init(new OSFileSystem()); //TODO: by platform
             IMetadataReferenceProvider metadataReferenceProvider =
@@ -70,7 +73,7 @@ public sealed class AppStudio : View
         }
         catch (Exception e)
         {
-            Notification.Error($"Can't initialize AppStudio:  {e.Message}");
+            Window.NotifyError( $"Can't initialize AppStudio:  {e.Message}");
         }
     }
 }

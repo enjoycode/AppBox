@@ -75,11 +75,11 @@ internal sealed class ShowDialogEditor : SingleChildWidget
     {
         if (_targetView.Value == null)
         {
-            Notification.Error("Please set target view first.");
+            Window.NotifyError( "Please set target view first.");
             return;
         }
 
-        var dlg = new AddViewParameterDialog();
+        var dlg = new AddViewParameterDialog(Window);
         var res = await dlg.ShowAsync();
         if (res != DialogResult.OK)
             return;
@@ -88,16 +88,16 @@ internal sealed class ShowDialogEditor : SingleChildWidget
         _dgController.Add(viewParameter);
     }
 
-    private static void OnEditViewParameter(ViewParameter viewParameter)
+    private void OnEditViewParameter(ViewParameter viewParameter)
     {
         if (viewParameter.Source is FetchRowParameter fetchRowParameter)
         {
-            var dlg = new PkValuesDialog(fetchRowParameter);
+            var dlg = new PkValuesDialog(Window, fetchRowParameter);
             dlg.Show();
         }
         else if (viewParameter.Source is CreateRowParameter createRowParameter)
         {
-            var dlg = new DefaultValuesDialog(createRowParameter);
+            var dlg = new DefaultValuesDialog(Window, createRowParameter);
             dlg.Show();
         }
     }

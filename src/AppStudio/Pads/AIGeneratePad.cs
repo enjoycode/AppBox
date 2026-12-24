@@ -67,14 +67,14 @@ internal sealed class AIGeneratePad : View
         var activeDesigner = _designStore.ActiveDesigner;
         if (activeDesigner is not IAIGeneratable aiGenerator)
         {
-            Notification.Error("Not support for AI");
+            Window.NotifyError( "Not support for AI");
             return;
         }
 
         var prompt = _textController.Document.TextContent;
         if (string.IsNullOrEmpty(prompt))
         {
-            Notification.Error("Please enter a valid prompt");
+            Window.NotifyError( "Please enter a valid prompt");
             return;
         }
 

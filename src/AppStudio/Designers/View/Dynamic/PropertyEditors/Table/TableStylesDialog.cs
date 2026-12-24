@@ -7,6 +7,7 @@ namespace AppBoxDesign.PropertyEditors;
 internal sealed class TableStylesDialog : Dialog
 {
     public TableStylesDialog(TableStyles styles, DesignElement element)
+        : base(element.Window)
     {
         Title.Value = "Table Styles";
         Width = 350;

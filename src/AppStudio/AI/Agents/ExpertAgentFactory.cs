@@ -88,6 +88,10 @@ internal sealed class ExpertAgentFactory : IDisposable
                     IncludeDetailedErrors = true,
                 });
         var chatClient = _registry.GetChatClient(_registry.GetBinding(kind.ToString()));
+        //视图专家是唯一拟备截图工具的对口专家：Responses适配器丢弃工具结果中的图片DataContent，
+        //以ScreenshotRelayChatClient包装将图片以input_image用户消息中转给模型；其余专家无图片工具，不包装。
+        if (kind == ExpertKind.View)
+            chatClient = new ScreenshotRelayChatClient(chatClient);
         var options = new ChatClientAgentOptions
         {
             Name = $"{kind}Expert",

@@ -66,14 +66,14 @@ internal sealed class DebugPad : View
     {
         if (string.IsNullOrEmpty(_expression.Value))
         {
-            Notification.Error("Expression is empty");
+            Window.NotifyError( "Expression is empty");
             return;
         }
 
         if (_designStore.ActiveDesigner == null ||
             _designStore.ActiveDesigner is not IDebuggableCodeDesigner debuggable)
         {
-            Notification.Error("The debuggable code editor is missing");
+            Window.NotifyError( "The debuggable code editor is missing");
             return;
         }
 
@@ -85,7 +85,7 @@ internal sealed class DebugPad : View
         }
         catch (Exception e)
         {
-            Notification.Error(e.Message);
+            Window.NotifyError( e.Message);
         }
     }
 
@@ -124,7 +124,7 @@ internal sealed class DebugPad : View
             if (_designStore.ActiveDesigner == null ||
                 _designStore.ActiveDesigner is not IDebuggableCodeDesigner debuggable)
             {
-                Notification.Error("The debuggable code editor is missing");
+                Window.NotifyError( "The debuggable code editor is missing");
                 return;
             }
 

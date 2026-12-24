@@ -122,7 +122,7 @@ public sealed class OrgUnitsView : View
         }
         catch (Exception ex)
         {
-            Notification.Error($"无法加载组织结构: {ex}");
+            Window.NotifyError( $"无法加载组织结构: {ex}");
         }
     }
 
@@ -176,12 +176,12 @@ public sealed class OrgUnitsView : View
     {
         if (_selectedOU.Value == null)
         {
-            Notification.Error("请先选择上级节点");
+            Window.NotifyError( "请先选择上级节点");
             return false;
         }
         if (_selectedOU.Value.BaseType == Employee.MODELID)
         {
-            Notification.Error("请选择非员工节点作为上级");
+            Window.NotifyError( "请选择非员工节点作为上级");
             return false;
         }
 

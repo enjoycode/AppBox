@@ -68,7 +68,7 @@ public sealed class LoginPage : View
         }
         catch (Exception ex)
         {
-            Notification.Error($"登录错误: {ex.Message}");
+            Window.NotifyError( $"登录错误: {ex.Message}");
 #if DEBUG
             Console.WriteLine(ex.StackTrace);
 #endif

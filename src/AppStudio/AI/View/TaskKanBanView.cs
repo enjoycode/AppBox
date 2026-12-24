@@ -131,7 +131,7 @@ internal sealed class TaskKanBanView : View
         if (_blockNotified.TryGetValue(key, out var last) && (now - last).TotalSeconds < 2)
             return; //拖拽悬停会反复触发OnAllowDrop，同目标2秒内只提示一次
         _blockNotified[key] = now;
-        Notification.Info($"前序未完成，暂不可派工：{string.Join("、", missing)}");
+        Window.NotifyInfo( $"前序未完成，暂不可派工：{string.Join("、", missing)}");
     }
 
     private void OnCardMoved(KanBanColumn<AITask> sourceColumn, int sourceIndex,
@@ -200,7 +200,7 @@ internal sealed class TaskKanBanView : View
         var editorController = new MarkdownEditorController();
         var editor = new MarkdownEditor(editorController, FormatQuestionContext(task, reason));
 
-        var result = await Dialog.ShowAsync("处置待人工",
+        var result = await Window.ShowDialogAsync("处置待人工",
             _ => new Container()
             {
                 Padding = EdgeInsets.All(10),
@@ -261,7 +261,7 @@ internal sealed class TaskKanBanView : View
 
         if (reason == WaitReason.Choice && string.IsNullOrWhiteSpace(body))
         {
-            Notification.Error("待选择(Choice)必须填写回答");
+            Window.NotifyError( "待选择(Choice)必须填写回答");
             return;
         }
 
@@ -402,7 +402,7 @@ internal sealed class TaskKanBanView : View
         var editor = new MarkdownEditor(editorController, FormatDetails(task));
         var canDelete = TaskTransitions.CanDelete(task);
 
-        Dialog.Show("任务详情",
+        Window.ShowDialog("任务详情",
             _ => new Container
             {
                 Padding = EdgeInsets.All(10),
@@ -428,12 +428,12 @@ internal sealed class TaskKanBanView : View
     private async void DeleteTask(Dialog dlg, AITask task)
     {
         dlg.Close(DialogResult.Cancel);
-        var result = await Dialog.ShowConfirmAsync("删除任务", $"确定删除「{task.Title}」？其将作为其他任务前序时按已满足处理。");
+        var result = await Window.ShowConfirmDialogAsync("删除任务", $"确定删除「{task.Title}」？其将作为其他任务前序时按已满足处理。");
         if (result != DialogResult.Yes)
             return;
         if (!TaskTransitions.CanDelete(task))
         {
-            Notification.Error("执行中/待人工卡不可删除：请先拖回待办");
+            Window.NotifyError( "执行中/待人工卡不可删除：请先拖回待办");
             _ = ReloadAsync();
             return;
         }

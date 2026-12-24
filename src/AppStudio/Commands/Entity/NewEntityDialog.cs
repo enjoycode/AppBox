@@ -6,6 +6,7 @@ namespace AppBoxDesign;
 internal sealed class NewEntityDialog : Dialog
 {
     public NewEntityDialog(DesignContext designContext)
+        : base(designContext.HostWindow)
     {
         _designContext = designContext;
         Width = 300;
@@ -66,7 +67,7 @@ internal sealed class NewEntityDialog : Dialog
         }
         catch (Exception e)
         {
-            Notification.Error(e.Message);
+            Window.NotifyError( e.Message);
         }
     }
 

@@ -65,11 +65,11 @@ public sealed class SaveData : IEventAction, IBinSerializable
                 table.AcceptChanges();
             }
 
-            Notification.Success("保存成功");
+            liveContext.Window.NotifySuccess( "保存成功");
         }
         catch (Exception e)
         {
-            Notification.Error($"保存失败: {e.Message}");
+            liveContext.Window.NotifyError( $"保存失败: {e.Message}");
         }
     }
 }

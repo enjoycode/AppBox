@@ -96,7 +96,7 @@ internal sealed class SqlStoreOptionsDesigner : View
 
     private async void OnAddPk(PointerEvent e)
     {
-        var dlg = new NewPKFieldDialog(_entityModel);
+        var dlg = new NewPKFieldDialog(Window, _entityModel);
         var dlgResult = await dlg.ShowAsync();
         if (dlgResult != DialogResult.OK) return;
 
@@ -133,13 +133,13 @@ internal sealed class SqlStoreOptionsDesigner : View
         catch (Exception ex)
         {
             //TODO: rollback to pre state
-            Notification.Error($"Change primary keys error: {ex.Message}");
+            Window.NotifyError( $"Change primary keys error: {ex.Message}");
         }
     }
 
     private async void OnAddIndex(PointerEvent e)
     {
-        var dlg = new NewSqlIndexDialog(_entityModel.SqlStoreOptions!);
+        var dlg = new NewSqlIndexDialog(Window, _entityModel.SqlStoreOptions!);
         var dlgResult = await dlg.ShowAsync();
         if (dlgResult != DialogResult.OK) return;
 

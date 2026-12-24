@@ -6,7 +6,8 @@ namespace AppBoxDesign;
 
 internal sealed class NewPKFieldDialog : Dialog
 {
-    public NewPKFieldDialog(EntityModel entityModel)
+    public NewPKFieldDialog(UIWindow? window, EntityModel entityModel)
+        : base(window)
     {
         _entityModel = entityModel;
         Title.Value = "New Primary Key Field";

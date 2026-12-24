@@ -14,11 +14,11 @@ internal sealed class SaveCommand : DesignCommand
             if (designer == null) return;
 
             await designer.SaveAsync();
-            Notification.Success("保存成功");
+            Context.HostWindow.NotifySuccess( "保存成功");
         }
         catch (Exception ex)
         {
-            Notification.Error($"保存失败: {ex.Message}");
+            Context.HostWindow.NotifyError( $"保存失败: {ex.Message}");
         }
     }
 }

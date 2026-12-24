@@ -112,7 +112,7 @@ internal sealed class CodeViewDesigner : View, IDesignerWithProblems, IAIGenerat
         }
         catch (Exception e)
         {
-            Notification.Error($"UpdateFoldings error: {e.Message}");
+            Window.NotifyError( $"UpdateFoldings error: {e.Message}");
         }
 
         //检查语法语义错误
@@ -126,7 +126,7 @@ internal sealed class CodeViewDesigner : View, IDesignerWithProblems, IAIGenerat
         }
         catch (Exception e)
         {
-            Notification.Error($"GetProblems error: {e.Message}");
+            Window.NotifyError( $"GetProblems error: {e.Message}");
         }
     }
 

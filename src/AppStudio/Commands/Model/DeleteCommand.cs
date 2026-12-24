@@ -12,20 +12,20 @@ internal sealed class DeleteCommand : DesignCommand
         var selectedNode = DesignStore.TreeController.FirstSelectedNode;
         if (selectedNode == null)
         {
-            Notification.Error("请先选择待删除的节点");
+            Context.HostWindow.NotifyError( "请先选择待删除的节点");
             return;
         }
 
         //TODO:判断能否删除
         if (selectedNode.Data is ApplicationNode { Model.Name: Consts.SYS })
         {
-            Notification.Error("Can't delete [sys] application.");
+            Context.HostWindow.NotifyError( "Can't delete [sys] application.");
             return;
         }
 
         //确认删除
         var nodeName = selectedNode.Data.Label.Value;
-        var confirmResult = await Dialog.ShowConfirmAsync("确认操作", $"确认是否删除[{nodeName}]");
+        var confirmResult = await Context.HostWindow.ShowConfirmDialogAsync("确认操作", $"确认是否删除[{nodeName}]");
         if (confirmResult != DialogResult.Yes)
             return;
 
@@ -33,11 +33,11 @@ internal sealed class DeleteCommand : DesignCommand
         {
             var modelRootNodeIdString = await DeleteNode(Context, selectedNode.Data);
             DesignStore.OnDeleteNode(selectedNode, modelRootNodeIdString);
-            Notification.Success($"删除节点[{selectedNode.Data.Label}]成功");
+            Context.HostWindow.NotifySuccess( $"删除节点[{selectedNode.Data.Label}]成功");
         }
         catch (Exception ex)
         {
-            Notification.Error($"删除节点[{selectedNode.Data.Label}]失败: {ex.Message}");
+            Context.HostWindow.NotifyError( $"删除节点[{selectedNode.Data.Label}]失败: {ex.Message}");
         }
     }
 

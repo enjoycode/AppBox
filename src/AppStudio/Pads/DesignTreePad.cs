@@ -96,7 +96,7 @@ internal sealed class DesignTreePad : View
         }
         catch (Exception ex)
         {
-            Notification.Error($"拖动节点失败: {ex.Message}");
+            Window.NotifyError( $"拖动节点失败: {ex.Message}");
         }
     }
 

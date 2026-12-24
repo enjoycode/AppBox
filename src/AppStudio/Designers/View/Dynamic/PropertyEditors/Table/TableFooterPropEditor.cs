@@ -20,7 +20,7 @@ internal sealed class TableFooterPropEditor : ValueEditorBase
         Element.Data.TryGetPropertyValue(nameof(LiveCartesianChart.DataSource), out var dataSourceValue);
         if (dataSourceValue?.Value.Value is not string dsName || string.IsNullOrEmpty(dsName))
         {
-            Notification.Warn("尚未设置DataSource");
+            Window.NotifyWarn( "尚未设置DataSource");
             return;
         }
 
@@ -29,7 +29,7 @@ internal sealed class TableFooterPropEditor : ValueEditorBase
         if (_state.Value is { Length: > 0 })
             list.AddRange(_state.Value.Select(t => t.Clone()));
 
-        var dlg = new TableFooterDialog(list);
+        var dlg = new TableFooterDialog(Window, list);
         var dlgResult = await dlg.ShowAsync();
         if (dlgResult != DialogResult.OK) return;
 

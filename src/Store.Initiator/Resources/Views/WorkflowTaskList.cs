@@ -33,7 +33,7 @@ public sealed class WorkflowTaskList : View
         }
         catch (Exception ex)
         {
-            Notification.Error($"获取工作流任务失败: {ex.Message}");
+            Window.NotifyError( $"获取工作流任务失败: {ex.Message}");
         }
     }
 
@@ -51,13 +51,13 @@ public sealed class WorkflowTaskList : View
             }
             catch (Exception ex)
             {
-                Notification.Error($"Can't load parameters and actions.\n{ex.Message}'");
+                Window.NotifyError( $"Can't load parameters and actions.\n{ex.Message}'");
                 return;
             }
         }
 
         var form = new WorkflowTaskView(taskInfo);
-        var dlgResult = await Dialog.ShowAsync(taskInfo.InstanceTitle, dlg => form, form.BuildCmdBar, form.ViewSize);
+        var dlgResult = await Window.ShowDialogAsync(taskInfo.InstanceTitle, dlg => form, form.BuildCmdBar, form.ViewSize);
         if (dlgResult == DialogResult.OK)
             LoadData();
     }

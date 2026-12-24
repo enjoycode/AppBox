@@ -8,6 +8,7 @@ namespace AppBoxDesign;
 internal sealed class DependencyDialog : Dialog
 {
     public DependencyDialog(DesignContext designContext, ModelNode modelNode)
+        : base(designContext.HostWindow)
     {
         Title.Value = "Dependencies";
         Width = 600;
@@ -153,7 +154,7 @@ internal sealed class DependencyDialog : Dialog
         }
         catch (Exception e)
         {
-            Notification.Error($"Load available library error: {e.Message}");
+            Window.NotifyError( $"Load available library error: {e.Message}");
         }
     }
 
@@ -163,7 +164,7 @@ internal sealed class DependencyDialog : Dialog
         try
         {
             var options = new OpenFileOptions();
-            var files = await FileDialog.OpenFileAsync(options);
+            var files = await Window.OpenFileAsync(options);
             if (files.Length <= 0)
                 return;
 
@@ -177,7 +178,7 @@ internal sealed class DependencyDialog : Dialog
         }
         catch (Exception ex)
         {
-            Notification.Error($"Upload Error: {ex.Message}");
+            Window.NotifyError( $"Upload Error: {ex.Message}");
         }
         finally
         {

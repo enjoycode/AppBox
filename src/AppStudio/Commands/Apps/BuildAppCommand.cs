@@ -21,13 +21,13 @@ internal sealed class BuildAppCommand : DesignCommand
         try
         {
             await Build(Context);
-            Notification.Success($"构建应用成功");
+            Context.HostWindow.NotifySuccess( $"构建应用成功");
             //TODO:**暂在这里重新构建动态组件工具箱
             await DesignStore.RebuildLiveToolbox();
         }
         catch (Exception ex)
         {
-            Notification.Error($"构建应用失败: {ex.Message}");
+            Context.HostWindow.NotifyError( $"构建应用失败: {ex.Message}");
         }
     }
 

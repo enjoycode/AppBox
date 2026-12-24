@@ -37,7 +37,7 @@ internal sealed class TextColumnEditor : TableColumnEditor<TextColumnSettings>
         Element.Data.TryGetPropertyValue(nameof(LiveTableView.DataSource), out var dataSourceValue);
         if (dataSourceValue?.Value.Value is not string dsName || string.IsNullOrEmpty(dsName))
         {
-            Notification.Warn("尚未设置DataSource");
+            Window.NotifyWarn( "尚未设置DataSource");
             return;
         }
 
@@ -55,14 +55,14 @@ internal sealed class TextColumnEditor : TableColumnEditor<TextColumnSettings>
         var fieldName = _fieldRef.Value.Value;
         if (string.IsNullOrEmpty(fieldName))
         {
-            Notification.Warn("尚未设置字段");
+            Window.NotifyWarn( "尚未设置字段");
             return;
         }
 
         var fieldInfo = _allFields!.Single(f => f.Name == fieldName);
         if (!fieldInfo.IsNumber)
         {
-            Notification.Error("只支持数值类型的字段");
+            Window.NotifyError( "只支持数值类型的字段");
             return;
         }
 
@@ -70,7 +70,7 @@ internal sealed class TextColumnEditor : TableColumnEditor<TextColumnSettings>
         if (cellStyles.Value != null)
             list.AddRange(cellStyles.Value);
 
-        var dlg = new CellStylesDialog(list);
+        var dlg = new CellStylesDialog(Window, list);
         var res = await dlg.ShowAsync();
         if (res != DialogResult.OK) return;
 
@@ -80,7 +80,8 @@ internal sealed class TextColumnEditor : TableColumnEditor<TextColumnSettings>
 
 internal sealed class CellStylesDialog : Dialog
 {
-    public CellStylesDialog(List<ConditionalCellStyle> list)
+    public CellStylesDialog(UIWindow? window, List<ConditionalCellStyle> list)
+        : base(window)
     {
         Title.Value = "Conditional Cell Style";
         Width = 580;

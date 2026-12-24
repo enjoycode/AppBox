@@ -7,6 +7,7 @@ namespace AppBoxDesign.PropertyEditors;
 internal sealed class CartesianSeriesDialog : Dialog
 {
     public CartesianSeriesDialog(List<ILiveCartesianSeries> list, DesignElement element)
+        : base(element.Window)
     {
         Title.Value = "Cartesian Series";
         Width = 580;

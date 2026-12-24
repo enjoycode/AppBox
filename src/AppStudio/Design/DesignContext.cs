@@ -25,6 +25,9 @@ public sealed partial class DesignContext : IModelContainer, IDisposable
 
     internal readonly string SessionName;
     internal readonly Guid LeafOrgUnitId;
+
+    /// <summary>宿主窗口（AppStudio 挂载时注入）：文件对话框等窗口级服务经其路由；挂载前为 null</summary>
+    internal PixUI.UIWindow? HostWindow { get; set; }
     public readonly DesignTree DesignTree;
     internal ICheckoutService CheckoutService { get; private set; } = null!;
     internal IStagedService StagedService { get; private set; } = null!;

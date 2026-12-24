@@ -15,7 +15,7 @@ internal sealed class ExportCommand : DesignCommand
         var selectedNode = DesignStore.TreeController.FirstSelectedNode;
         if (selectedNode is not { Data: ApplicationNode appNode })
         {
-            Notification.Error("Please select a application node for export.");
+            Context.HostWindow.NotifyError( "Please select a application node for export.");
             return;
         }
 
@@ -27,14 +27,14 @@ internal sealed class ExportCommand : DesignCommand
             tempFile.FileStream.Position = 0;
             //保存至指定
             var outputFileName = $"{appNode.Model.Name}-{DateTime.Now:yyyy-MM-dd}.apk";
-            await FileDialog.SaveFileAsync(new SaveFileOptions()
+            await Context.HostWindow.SaveFileAsync(new SaveFileOptions()
                 { FileName = outputFileName, FileStream = tempFile.FileStream, Title = "Export Application" }
             );
-            Notification.Success($"Export [{appNode.Model.Name}] success.");
+            Context.HostWindow.NotifySuccess( $"Export [{appNode.Model.Name}] success.");
         }
         catch (Exception ex)
         {
-            Notification.Error($"Export error: {ex.Message}");
+            Context.HostWindow.NotifyError( $"Export error: {ex.Message}");
         }
         finally
         {

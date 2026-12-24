@@ -28,7 +28,7 @@ internal sealed class DesignStore : IDesignUIService
         }
         catch (Exception ex)
         {
-            Notification.Error($"Can't load design tree: {ex.Message}");
+            _designContext.HostWindow.NotifyError( $"Can't load design tree: {ex.Message}");
         }
         finally
         {

@@ -20,7 +20,7 @@ internal sealed class HumanActorEditor : ListEditorBase<HumanActor>
 
     protected override void OnAdd()
     {
-        var addingPopup = new ListPopup<ActorFrom>(Overlay!,
+        var addingPopup = new ListPopup<ActorFrom>(Window?.Overlay!,
                 (v, idx, s) =>
                 {
                     var color = s.ToComputed(i => i == idx ? Colors.White : Colors.Black);
@@ -35,7 +35,7 @@ internal sealed class HumanActorEditor : ListEditorBase<HumanActor>
     {
         if (actorFrom.Source == HumanActor.ActorSource.FromAssigned)
         {
-            var dlg = new OrgUnitsDialog(DiagramService.OrgUnitsTree);
+            var dlg = new OrgUnitsDialog(Window, DiagramService.OrgUnitsTree);
             var dlgResult = await dlg.ShowAsync();
             if (dlgResult == DialogResult.OK && dlg.SelectedOrgUnit != null)
             {
@@ -60,7 +60,7 @@ internal sealed class HumanActorEditor : ListEditorBase<HumanActor>
             return;
         }
 
-        Notification.Error("暂未实现添加表达式");
+        Window.NotifyError( "暂未实现添加表达式");
     }
 
     protected override async void OnEdit()
@@ -73,7 +73,7 @@ internal sealed class HumanActorEditor : ListEditorBase<HumanActor>
 
         if (actor.Source == HumanActor.ActorSource.FromAssigned)
         {
-            var dlg = new OrgUnitsDialog(DiagramService.OrgUnitsTree);
+            var dlg = new OrgUnitsDialog(Window, DiagramService.OrgUnitsTree);
             var dlgResult = await dlg.ShowAsync();
             if (dlgResult == DialogResult.OK && dlg.SelectedOrgUnit != null)
             {
@@ -86,7 +86,7 @@ internal sealed class HumanActorEditor : ListEditorBase<HumanActor>
             return;
         }
 
-        Notification.Error("暂未实现编辑表达式");
+        Window.NotifyError( "暂未实现编辑表达式");
     }
 
     private List<ActorFrom> BuildActorFromList()
@@ -116,7 +116,8 @@ internal sealed class HumanActorEditor : ListEditorBase<HumanActor>
 
     private sealed class OrgUnitsDialog : Dialog
     {
-        public OrgUnitsDialog(IList<OrgUnit> orgUnits)
+        public OrgUnitsDialog(UIWindow? window, IList<OrgUnit> orgUnits)
+            : base(window)
         {
             Title.Value = "OrgUnit Picker";
             Width = 280;

@@ -92,7 +92,7 @@ internal sealed class ReportDesigner : View, IModelDesigner
         catch (Exception e)
         {
             Log.Warn($"无法加载报表定义:\n {e.StackTrace}");
-            Notification.Error($"无法加载报表定义: {e.Message}");
+            Window.NotifyError( $"无法加载报表定义: {e.Message}");
         }
     }
 

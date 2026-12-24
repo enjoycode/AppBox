@@ -19,7 +19,7 @@ internal sealed class AIDesignerCommand(DesignContext context) : DesignCommand(c
         }
         catch (Exception ex)
         {
-            Notification.Error($"无法打开AI Designer：{ex.Message}");
+            Context.HostWindow.NotifyError( $"无法打开AI Designer：{ex.Message}");
         }
     }
 }

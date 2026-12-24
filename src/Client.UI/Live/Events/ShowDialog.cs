@@ -65,11 +65,11 @@ public sealed class ShowDialog : IEventAction, IBinSerializable
             }
             catch (Exception e)
             {
-                Notification.Error($"ViewParameters Error: {e.Message}");
+                liveContext.Window.NotifyError( $"ViewParameters Error: {e.Message}");
                 //TODO: 考虑直接关闭对话框
             }
         };
-        Dialog.Show(Title, _ => liveWidget, null, new(DialogWidth, DialogHeight));
+        liveContext.Window.ShowDialog(Title, _ => liveWidget, null, new(DialogWidth, DialogHeight));
         //TODO:*** Dialog关闭后的刷新操作
     }
 }

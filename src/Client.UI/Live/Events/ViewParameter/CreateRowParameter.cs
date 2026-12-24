@@ -52,7 +52,7 @@ public sealed class CreateRowParameter : IViewParameterSource
             }
             catch (Exception)
             {
-                Notification.Error("无法编译表达式");
+                current.Window.NotifyError( "无法编译表达式");
             }
 
             if (expressionValue == null)

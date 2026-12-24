@@ -128,7 +128,7 @@ internal sealed class ServiceDesigner : View, IDebuggableCodeDesigner
         }
         catch (Exception e)
         {
-            Notification.Error($"UpdateFoldings error: {e.Message}");
+            Window.NotifyError( $"UpdateFoldings error: {e.Message}");
         }
 
         //检查语法语义错误
@@ -139,7 +139,7 @@ internal sealed class ServiceDesigner : View, IDebuggableCodeDesigner
         }
         catch (Exception ex)
         {
-            Notification.Error($"GetProblems error: {ex.Message}");
+            Window.NotifyError( $"GetProblems error: {ex.Message}");
         }
     }
 
@@ -242,7 +242,7 @@ internal sealed class ServiceDesigner : View, IDebuggableCodeDesigner
         }
         catch (Exception ex)
         {
-            Notification.Error($"调用服务方法错误: {ex.Message}");
+            Window.NotifyError( $"调用服务方法错误: {ex.Message}");
         }
     }
 
@@ -269,7 +269,7 @@ internal sealed class ServiceDesigner : View, IDebuggableCodeDesigner
         }
         catch (Exception ex)
         {
-            Notification.Error($"调试服务方法错误: {ex.Message}");
+            Window.NotifyError( $"调试服务方法错误: {ex.Message}");
         }
     }
 
@@ -328,7 +328,7 @@ internal sealed class ServiceDesigner : View, IDebuggableCodeDesigner
         }
         catch (Exception e)
         {
-            Notification.Error("Resume debugging error: " + e.Message);
+            Window.NotifyError( "Resume debugging error: " + e.Message);
         }
     }
 
