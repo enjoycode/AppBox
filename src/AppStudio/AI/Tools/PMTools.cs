@@ -1,13 +1,15 @@
 using System.ComponentModel;
+using System.Text;
 using AppBoxCore;
 
 namespace AppBoxDesign.AI;
 
 /// <summary>
-/// PM五工具(两写三读)：经闭包绑定ITaskStore与当前应用解析器(调用时刻解析)，随PM单例整体构造、跨应用复用。
+/// PM七工具(两写五读)：经闭包绑定ITaskStore与当前应用解析器(调用时刻解析)，随PM单例整体构造、跨应用复用。
 /// 写工具仅涉任务内容(建卡/改设计)，不涉状态与执行——卡级派工/取消/恢复/重试一律由人工拖看板卡片完成。
 /// 任务工具一律返回AITaskView：AppId/ModelId裸值不下发，以"名称(ID)"(AppRef/TouchedModels)呈现，PM念读须沿用；
-/// ListDataStores为只读工作区事实(数据存储清单)，供PM询问实体映射至哪个数据库时给出备选项。
+/// 只读工作区事实四项：ListDataStores(数据存储清单，持久化映射询问的备选项)、QueryAppModels(模型清单，BugFix疑影响范围点名前核对模型名)、
+/// GetModelDetail(模型详情：实体成员/枚举项/源码)——模型事实先经工作区查证，再以用户陈述为准。
 /// </summary>
 internal sealed class PMTools(ITaskStore tasks, Func<int?> currentAppProvider, DesignContext designContext)
 {
@@ -105,6 +107,141 @@ internal sealed class PMTools(ITaskStore tasks, Func<int?> currentAppProvider, D
             (n.Model.Kind == DataStoreKind.Sql && n.Model.Name == "Default" ? " | 缺省" : "")));
     }
 
+    [Description(
+        "列出当前应用的模型清单(自动按当前应用过滤；每行一条：类型 名称(ID))。可按模型类型(Entity/Service/View/Workflow/Enum/Permission/Report)与名称部分匹配(大小写不敏感)过滤。BugFix疑影响范围点名模型前须经本清单核对名称")]
+    public string QueryAppModels(
+        [Description("按模型类型过滤：Entity/Service/View/Workflow/Enum/Permission/Report；null=全部类型")]
+        string? type = null,
+        [Description("按名称部分匹配过滤(大小写不敏感)；null=不过滤")]
+        string? nameFilter = null,
+        CancellationToken ct = default)
+    {
+        var appNode = RequireAppNode();
+        ModelType? typeFilter = null;
+        if (type is not null)
+        {
+            if (!Enum.TryParse<ModelType>(type, true, out var parsed) || parsed == ModelType.Event)
+                throw new ArgumentException($"模型类型非法: {type}");
+            typeFilter = parsed;
+        }
+
+        var lines = new List<string>();
+        foreach (var node in appNode.GetAllModelNodes())
+        {
+            if (typeFilter is { } t && node.Model.ModelType != t)
+                continue;
+            if (nameFilter is { } filter && !node.Model.Name.Contains(filter, StringComparison.OrdinalIgnoreCase))
+                continue;
+            lines.Add($"{node.Model.ModelType} {ModelRefFor(node.Model.Id)}");
+        }
+
+        return lines.Count == 0 ? "(none)" : string.Join(Environment.NewLine, lines);
+    }
+
+    [Description(
+        "读取当前应用指定模型的详情(按名称定位，大小写敏感)：实体输出成员清单(字段/类型/PK/引用/子集)+持久化形态+被引用来源；枚举输出枚举项；服务与代码视图输出源码(超长截断)；Live视图注明无源码。" +
+        "写入设计文档前引用实体字段、服务方法签名或视图结构时必先经本工具核对，勿凭常见命名臆造；名称查无时返回相似名候选，跨类型重名时以type参数指定类型消歧")]
+    public async Task<string> GetModelDetail(
+        [Description("模型名(应用内唯一，大小写敏感)")] string name,
+        [Description("模型类型(跨类型重名时消歧)：Entity/Service/View/Workflow/Enum/Permission/Report；null=自动")]
+        string? type = null,
+        CancellationToken ct = default)
+    {
+        var appNode = RequireAppNode();
+        var appId = appNode.Model.Id;
+        var matches = appNode.GetAllModelNodes()
+            .Where(n => string.Equals(n.Model.Name, name, StringComparison.Ordinal)).ToList();
+        if (type is not null)
+        {
+            if (!Enum.TryParse<ModelType>(type, true, out var parsed) || parsed == ModelType.Event)
+                throw new ArgumentException($"模型类型非法: {type}");
+            matches = matches.Where(n => n.Model.ModelType == parsed).ToList();
+        }
+
+        if (matches.Count == 0)
+        {
+            var candidates = appNode.GetAllModelNodes()
+                .Where(n => n.Model.Name.Contains(name, StringComparison.OrdinalIgnoreCase))
+                .Select(n => $"{n.Model.ModelType} {ModelRefFor(n.Model.Id)}").ToList();
+            return candidates.Count == 0
+                ? $"模型不存在: {name}"
+                : $"模型不存在: {name}；相似名候选: " + string.Join(", ", candidates);
+        }
+
+        if (matches.Count > 1)
+            return "同名模型跨多个类型存在，请以type参数指定类型消歧: " +
+                   string.Join(", ", matches.Select(n => $"{n.Model.ModelType} {ModelRefFor(n.Model.Id)}"));
+
+        var node = matches[0];
+        if (node.Model is EntityModel entity)
+            return DescribeEntity(appId, entity);
+        if (node.Model is EnumModel enumModel)
+            return DescribeEnum(enumModel);
+        if (node.ModelType is ModelType.Service or ModelType.View)
+            return await DescribeCodeModelAsync(node).ConfigureAwait(false);
+        return $"# {node.Model.ModelType} {ModelRefFor(node.Model.Id)}" +
+               Environment.NewLine + "(该类型模型的详细结构暂不支持读取，仅可确认其存在)";
+    }
+
+    private string DescribeEntity(int appId, EntityModel model)
+    {
+        var store = model.SqlStoreOptions is { } sql
+            ? $" | 存储={StoreNameOf(sql.StoreModelId) ?? sql.StoreModelId.ToString()}"
+            : "";
+        var sb = new StringBuilder();
+        sb.AppendLine($"# 实体 {ModelRefFor(model.Id)}");
+        sb.AppendLine($"持久化: {model.DataStoreKind}{store}");
+        sb.AppendLine("成员:");
+        sb.Append(ModelLookup.FormatEntityMembers(designContext, appId, model));
+        var refs = ModelLookup.FindReferencers(designContext, appId, model.Id);
+        sb.AppendLine("被引用: " + (refs.Count == 0 ? "(无)" : string.Join(", ", refs)));
+        return sb.ToString();
+    }
+
+    private string DescribeEnum(EnumModel model)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine($"# 枚举 {ModelRefFor(model.Id)}");
+        sb.AppendLine($"IsFlag={model.IsFlag}" + (string.IsNullOrEmpty(model.Comment) ? "" : $" | {model.Comment}"));
+        foreach (var item in model.Items)
+            sb.AppendLine($"{item.Name} = {item.Value}" +
+                          (string.IsNullOrEmpty(item.Comment) ? "" : $" | {item.Comment}"));
+        return sb.ToString();
+    }
+
+    private async Task<string> DescribeCodeModelAsync(ModelNode node)
+    {
+        var head = $"# {node.Model.ModelType} {ModelRefFor(node.Model.Id)}";
+        if (node.Model is ViewModel { ViewType: ViewModelType.PixUILiveView })
+            return head + Environment.NewLine + "(Live视图无源码，仅可确认视图存在)";
+        try
+        {
+            var code = await DocOps.ReadAsync(designContext, node).ConfigureAwait(false);
+            return code.Length <= MaxSourceChars
+                ? head + Environment.NewLine + code
+                : head + Environment.NewLine + code[..MaxSourceChars] +
+                  Environment.NewLine + $"...(已截断，源码共{code.Length}字符)";
+        }
+        catch (Exception ex)
+        {
+            return head + Environment.NewLine + "(源码读取失败: " + ex.Message + ")";
+        }
+    }
+
+    /// <summary>数据存储id→名称(实体详情的持久化形态呈现存储名)</summary>
+    private string? StoreNameOf(long storeModelId) =>
+        designContext.DesignTree.GetAllDataStoreNodes()
+            .FirstOrDefault(n => (long)n.Model.Id == storeModelId)?.Model.Name;
+
+    private ApplicationNode RequireAppNode()
+    {
+        var appId = RequireAppId();
+        return designContext.DesignTree.FindApplicationNode(appId)
+               ?? throw new InvalidOperationException($"应用不存在: {appId}");
+    }
+
+    private const int MaxSourceChars = 12000;
+
     private int RequireAppId() => currentAppProvider()
                                   ?? throw new InvalidOperationException("当前无激活应用：请在AI Designer顶部工具栏选择应用，或打开该应用的模型设计器");
 
@@ -145,7 +282,7 @@ internal sealed class PMTools(ITaskStore tasks, Func<int?> currentAppProvider, D
 }
 
 /// <summary>PM工具面向LLM的任务视图：AppId/ModelId裸值不下发，替换为"名称(ID)"可读形式(AppRef/TouchedModels)——
-/// PM除只读数据存储清单(ListDataStores)外无模型读取工具，任务工具结果即其工作区事实来源；其余字段与AITask对齐供念读解释。SessionId等会话管线字段不下发</summary>
+/// PM的模型事实经只读模型上下文工具(QueryAppModels/GetModelDetail)查证，任务工具结果即其任务事实来源；其余字段与AITask对齐供念读解释。SessionId等会话管线字段不下发</summary>
 internal sealed class AITaskView
 {
     public int Id { get; init; }

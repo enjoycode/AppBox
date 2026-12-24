@@ -52,6 +52,46 @@ internal static class ModelLookup
 
         return result;
     }
+
+    /// <summary>实体成员清单(每行一个：字段含类型/PK/可空标记、引用、子集；枚举/引用/子集目标解析为实体与枚举名)</summary>
+    public static string FormatEntityMembers(DesignContext ctx, int appId, EntityModel model)
+    {
+        if (model.Members.Count == 0)
+            return "(no members)";
+        var entityNames = GetRoot(ctx, appId, ModelType.Entity).GetAllModelNodes()
+            .ToDictionary(n => (long)n.Model.Id, n => n.Model.Name);
+        var enumNames = GetRoot(ctx, appId, ModelType.Enum).GetAllModelNodes()
+            .ToDictionary(n => (long)n.Model.Id, n => n.Model.Name);
+        var sb = new StringBuilder();
+        foreach (var m in model.Members)
+        {
+            switch (m)
+            {
+                case EntityFieldMember f:
+                    var typeName = f.FieldType.ToString();
+                    if (f.FieldType == EntityFieldType.Enum && f.EnumModelId is { } enumId &&
+                        enumNames.TryGetValue((long)enumId, out var enumName))
+                        typeName += "(" + enumName + ")";
+                    sb.AppendLine($"{f.Name}: {typeName}{(f.AllowNull ? "?" : "")}{(f.IsPrimaryKey ? " PK" : "")}");
+                    break;
+                case EntityRefMember r:
+                    sb.AppendLine($"{r.Name}: ref {DescribeRefs(r.RefModelIds, entityNames)}");
+                    break;
+                case EntitySetMember s:
+                    sb.AppendLine($"{s.Name}: set of {DescribeRefs([s.RefModelId], entityNames)}");
+                    break;
+                default:
+                    sb.AppendLine($"{m.Name}: {m.Type}");
+                    break;
+            }
+        }
+
+        return sb.ToString();
+    }
+
+    /// <summary>实体引用id列表→名称列表(解析不到兜底裸id)</summary>
+    public static string DescribeRefs(IEnumerable<long> ids, Dictionary<long, string> names) =>
+        string.Join(",", ids.Select(id => names.TryGetValue(id, out var n) ? n : id.ToString()));
 }
 
 /// <summary>代码文档语义扫描(CommonModelSearch查询脚本与ServiceModelOps.list_methods共用)：
@@ -167,41 +207,8 @@ internal sealed class CommonModelSearchSkill(DesignContext ctx)
         if (node is null)
             return "NOT_FOUND entity " + entityName;
         var model = (EntityModel)node.Model;
-        if (model.Members.Count == 0)
-            return "(no members)";
-        var entityNames = ModelLookup.GetRoot(ctx, appId, ModelType.Entity).GetAllModelNodes()
-            .ToDictionary(n => (long)n.Model.Id, n => n.Model.Name);
-        var enumNames = ModelLookup.GetRoot(ctx, appId, ModelType.Enum).GetAllModelNodes()
-            .ToDictionary(n => (long)n.Model.Id, n => n.Model.Name);
-        var sb = new StringBuilder();
-        foreach (var m in model.Members)
-        {
-            switch (m)
-            {
-                case EntityFieldMember f:
-                    var typeName = f.FieldType.ToString();
-                    if (f.FieldType == EntityFieldType.Enum && f.EnumModelId is { } enumId &&
-                        enumNames.TryGetValue((long)enumId, out var enumName))
-                        typeName += "(" + enumName + ")";
-                    sb.AppendLine($"{f.Name}: {typeName}{(f.AllowNull ? "?" : "")}{(f.IsPrimaryKey ? " PK" : "")}");
-                    break;
-                case EntityRefMember r:
-                    sb.AppendLine($"{r.Name}: ref {DescribeRefs(r.RefModelIds, entityNames)}");
-                    break;
-                case EntitySetMember s:
-                    sb.AppendLine($"{s.Name}: set of {DescribeRefs([s.RefModelId], entityNames)}");
-                    break;
-                default:
-                    sb.AppendLine($"{m.Name}: {m.Type}");
-                    break;
-            }
-        }
-
-        return sb.ToString();
+        return ModelLookup.FormatEntityMembers(ctx, appId, model);
     }
-
-    private static string DescribeRefs(IEnumerable<long> ids, Dictionary<long, string> names) =>
-        string.Join(",", ids.Select(id => names.TryGetValue(id, out var n) ? n : id.ToString()));
 }
 
 /// <summary>Roslyn诊断批校验(只读)：get_model_problems——校验闭环的唯一入口</summary>
