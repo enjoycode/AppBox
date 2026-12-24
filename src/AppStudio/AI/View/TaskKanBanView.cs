@@ -446,7 +446,7 @@ internal sealed class TaskKanBanView : View
         var sb = new StringBuilder();
         sb.AppendLine("# " + task.Title);
         sb.AppendLine();
-        sb.AppendLine($"- 任务ID：{task.Id}（聊天中可按 @{task.Id} 指向）");
+        sb.AppendLine($"- 任务ID：{task.Id}");
         sb.AppendLine($"- 标签：{Cn(task.Tag)}  状态：{Cn(task.Status)}  尝试：{task.Attempt}/{task.MaxAttempt}");
         sb.AppendLine($"- 创建：{task.CreatedAt:yyyy-MM-dd HH:mm}  更新：{task.UpdatedAt:yyyy-MM-dd HH:mm}");
         if (!string.IsNullOrWhiteSpace(task.SessionId))
