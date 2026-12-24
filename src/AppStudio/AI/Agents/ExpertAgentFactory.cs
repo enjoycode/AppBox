@@ -208,6 +208,7 @@ internal sealed class ExpertAgentFactory : IDisposable
         * 互引合批：互相引用的模型(如Order与OrderItem双向引用)必须合入同一步的targetModels——循环引用无法由先后序表达。
         * 合批减步：同类型且无先后依赖的多个模型尽量合入一步；步骤数宁少勿多，简单需求就是一步Plan。
         * v1编辑域仅四类：设计涉及工作流/报表/权限等域外模型时不得入Plan——在JSON前用一行说明将其剔除(交人工)，只编排域内步骤。
+        * DTO(不映射)即Entity：设计中标注「DTO(不映射)」或称DTO的模型是不绑定存储的EntityModel，模型类型属Entity——须按Entity步骤入Plan(isNew以find_model核工作区实况为准)，不得当域外类型剔除；实体专家经create_entity不携storeName建绑落地。
         * 域内缺上游不得剔除：域内步骤的引用目标在设计中未提供且工作区查无(如服务方法返回类型实体不在清单且find_model核实不存在)时，该步骤仍须入Plan——剔除说明仅限域外类型；缺口由执行步诊断失败(Failed)或执行专家ask_human(WaitingForHuman)留痕，不得在编排层剔除造成假完成。
 
         ## 收尾Result摘要(全部步骤Done后输出)

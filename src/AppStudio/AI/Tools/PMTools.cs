@@ -49,7 +49,7 @@ internal sealed class PMTools(ITaskStore tasks, Func<int?> currentAppProvider, D
         return ToView(task);
     }
 
-    [Description("审计迭代：修改Todo卡的标题与设计描述。仅Todo状态可改——派工后设计冻结，需改动请先请用户把卡拖回Todo。不改变状态、不触发执行")]
+    [Description("审计迭代：修改Todo卡的标题与设计描述。仅Todo状态可改——派工后设计冻结，需改动请先请用户把卡拖回Todo。设计描述变更后旧Plan作废，重派时经编排专家按新设计重规划。不改变状态、不触发执行")]
     public async Task<AITaskView> UpdateTaskDesign(
         [Description("任务id")] int id,
         [Description("新标题")] string title,
@@ -61,9 +61,12 @@ internal sealed class PMTools(ITaskStore tasks, Func<int?> currentAppProvider, D
         if (task.Status != AITaskStatus.Todo)
             throw new InvalidOperationException($"当前状态{task.Status}不可修改设计：仅Todo卡可改，请先请用户将卡拖回Todo");
 
+        var designChanged = !string.Equals(task.Description, description, StringComparison.Ordinal);
         task.Title = title;
         task.Description = description;
         task.Summary = TaskSummary.FromGoal(description);
+        if (designChanged)
+            task.Plan = null; //设计描述已变更：旧Plan的步骤要点出自旧设计，作废——重派时经编排专家按新设计重规划，防僵尸Plan复用陈旧要点
         await tasks.UpsertAsync(task, ct).ConfigureAwait(false);
         return ToView(task);
     }
