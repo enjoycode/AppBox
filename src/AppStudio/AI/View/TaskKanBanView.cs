@@ -417,17 +417,50 @@ internal sealed class TaskKanBanView : View
             {
                 Height = Button.DefaultHeight + 10 + 10,
                 Padding = EdgeInsets.All(10),
+                Child = BuildDetailsFooter(d, task, canDelete),
+            },
+            new Size(660, 520));
+    }
+
+    /// <summary>任务详情对话框底栏：LLM日志(仅待人工/已完成/失败显示——会话已完整或已归档；
+    /// 其余状态无会话或会话不完整，不显示)→删除→关闭</summary>
+    private Widget BuildDetailsFooter(Dialog d, AITask task, bool canDelete)
+    {
+        var row = new Row(VerticalAlignment.Middle, 10);
+        row.Children.Add(new Expanded());
+        if (task.Status is AITaskStatus.WaitingForHuman or AITaskStatus.Done or AITaskStatus.Failed)
+            row.Children.Add(new Button("LLM日志") { OnTap = _ => ShowLlmLog(task) });
+        row.Children.Add(new Button("删除") { Enabled = canDelete, OnTap = _ => DeleteTask(d, task) });
+        row.Children.Add(new Button("关闭") { OnTap = _ => d.Close(DialogResult.Cancel) });
+        return row;
+    }
+
+    /// <summary>任务LLM日志：编排主会话与步骤会话存档拼Markdown二级查看(TaskLlmLog)；
+    /// 对话框经Overlay堆叠于详情对话框之上，关闭即回详情层</summary>
+    private void ShowLlmLog(AITask task)
+    {
+        var editor = new MarkdownEditor(new MarkdownEditorController(),
+            TaskLlmLog.Build(task, AIRuntime.Sessions, FormatAppRefs));
+        Window.ShowDialog("任务LLM日志",
+            _ => new Container
+            {
+                Padding = EdgeInsets.All(10),
+                Child = editor,
+            },
+            d => new Container()
+            {
+                Height = Button.DefaultHeight + 10 + 10,
+                Padding = EdgeInsets.All(10),
                 Child = new Row(VerticalAlignment.Middle, 10)
                 {
                     Children =
                     {
                         new Expanded(),
-                        new Button("删除") { Enabled = canDelete, OnTap = _ => DeleteTask(d, task) },
                         new Button("关闭") { OnTap = _ => d.Close(DialogResult.Cancel) },
                     },
                 }
             },
-            new Size(660, 520));
+            new Size(720, 560));
     }
 
     private async void DeleteTask(Dialog dlg, AITask task)

@@ -305,7 +305,7 @@ v1编辑域限于枚举/实体/服务/视图四类模型——报表(ReportModel
 ### 列与卡片
 * 四列：Todo(待办)/Doing(进行中)/WaitingForHuman(待人工)/已完成/失败(Done与Failed合并末列，卡片彩字角标区分)，除末列外与AITaskStatus一一对应；
 * 卡片摘要统一由AITask.Summary字段承载(管线随生命周期落盘，TaskSummary确定性压平为单行≤200字)：WaitingForHuman显示Reason子标签(待审核/待选择/待恢复)+问题摘要，Done/Failed显示Result摘要，其余状态显示目标小节摘要；旧任务Summary为空按状态回退现算；
-* 卡片内容：标题、Tag(功能/修复色彩标签)、Attempt/MaxAttempt、卡片摘要(Summary字段，空则按状态回退现算)、Plan步骤进度(如2/5)；点击卡片弹详情对话框(完整Description/Result、Plan逐步状态、TouchedModels触达模型清单——以"名称(ID)"呈现、已删除模型兜底"ID(模型已删除)"——与删除任务操作、按步骤/模型定位审查；LLM产出文本(设计文档/设计要点/Question/Result)中的裸应用ID呈现时归一为"名称(AppId)")；
+* 卡片内容：标题、Tag(功能/修复色彩标签)、Attempt/MaxAttempt、卡片摘要(Summary字段，空则按状态回退现算)、Plan步骤进度(如2/5)；点击卡片弹详情对话框(完整Description/Result、Plan逐步状态、TouchedModels触达模型清单——以"名称(ID)"呈现、已删除模型兜底"ID(模型已删除)"——与删除任务操作、按步骤/模型定位审查；LLM日志按钮(仅待人工/已完成/失败显示)二级弹窗查看该卡编排主会话+Plan步骤会话消息记录(TaskLlmLog拼Markdown：用户/AI文本、思考blockquote、工具调用参数与工具结果代码块、单条超2000字符截断标注、无存档/空历史会话整章跳过)；LLM产出文本(设计文档/设计要点/Question/Result)中的裸应用ID呈现时归一为"名称(AppId)")；
 * DependsOn未全Done的卡片显示等待标注(列出未满足前序的标题)；详情对话框列出全部前序任务及其实时状态；
 * 列内按CreatedAt升序，唯末列(已完成/失败)按UpdatedAt倒序(最近一次状态变更回写时刻即完成时刻)——最近完成的卡置顶；同列重排在v1不持久化——CardMoved源列==目标列时直接Refresh()还原。
 
@@ -327,7 +327,7 @@ OnAllowDrag禁拖Done卡；OnAllowDrop按下表校验，非法拖拽回弹；依
 
 ### 实现要点
 * AppStudio/AI/View/AppDesigner.cs：View实现IDesigner(无模型挂载，与DependencyDesigner同款；SaveAsync/RefreshAsync空实现，其内容不落模型存储)，上下分栏组合TaskKanBanView(上Expanded)与AIChatView(下约260)，顶部工具栏应用选择器写DesignStore.ActiveAppId(单源)；
-* AppStudio/AI/View/TaskKanBanView.cs：构造KanBanController<AITask>(按Status分组列、OnAllowDrag/OnAllowDrop白名单、CardMoved回写与对话框)，cardBuilder按上文内容渲染卡片；回答/详情对话框内置；构造注入DesignContext——详情对话框触达模型经DesignTree解析为"名称(ID)"，解析不到兜底"ID(模型已删除)"；
+* AppStudio/AI/View/TaskKanBanView.cs：构造KanBanController<AITask>(按Status分组列、OnAllowDrag/OnAllowDrop白名单、CardMoved回写与对话框)，cardBuilder按上文内容渲染卡片；回答/详情/LLM日志对话框内置(日志格式化在AI/TaskLlmLog.cs)；构造注入DesignContext——详情对话框触达模型经DesignTree解析为"名称(ID)"，解析不到兜底"ID(模型已删除)"；
 * AppStudio.csproj引用..\..\ext\PixUI\src\PixUI.KanBan\PixUI.KanBan.csproj；
 * 宿主接线已落地：AIDesignerNode特殊节点与DesignerPad.BuildBody分支、主菜单Apps首项AIDesignerCommand(单例节点幂等激活、全局唯一)、AIRuntime.Shutdown随AppDesigner.OnClose页签关闭触发、ActiveAppId单源由AppDesigner工具栏独占写入。
 
@@ -395,7 +395,7 @@ public sealed class PMTools(ITaskStore tasks, Func<int?> currentAppProvider, Des
 * 绑定：ChatBoxController.OnSendMessage → agent.RunStreamingAsync(text, session, options, ct)流式消费：TextContent→AppendAIContent(text)、FunctionCallContent→AppendAIFunctionCall(name, args)、推理内容→AppendAIContent(thinking: true)；
 * SessionRunning状态跟随运行；OnCancelSession→取消本轮CancellationTokenSource；Reset按钮(ChatInputView右下角，运行中禁用)→OnResetSession：等上轮保存完成→经SessionStore归档旧会话(重命名pm-chat-{appId}-{时间戳}.json留存，不再读入)→重建新会话；
 * 历史按钮(ChatInputView，宿主接OnShowSessionHistory才显示，运行中禁用)→SessionHistoryDialog(AI/View/)列出SessionStore归档件(ListArchives按时间降序)；恢复时先把现行会话归档留存、再把选中归档改回现行会话(RestoreArchive，拒绝非法文件名)；消息区清空并经SessionReplay回放存档历史，会话上下文延续；
-* 历史回放(SessionReplay，AI/)：重启读回会话与会话恢复后解析存档stateBag.*.messages($type：text/reasoning/functionCall)回放到消息区——user文本→AppendUserMessage(库新增，不触发发送)、reasoning→thinking渲染、functionCall→FunctionCall元素(参数保留原始JsonElement与在线路径一致)；tool结果不回放(由PM下轮文本归纳)；视图未布局(ChatBoxController.IsWidthReady)或坏档时跳过不阻断；
+* 历史回放(SessionReplay，AI/)：重启读回会话与会话恢复后解析存档stateBag.*.messages($type：text/reasoning/functionCall)回放到消息区——user文本→AppendUserMessage(库新增，不触发发送)、reasoning→thinking渲染、functionCall→FunctionCall元素(参数保留原始JsonElement与在线路径一致)；tool结果默认不回放(由PM下轮文本归纳)，ParseHistory经includeToolResults开关增析role=tool的functionResult为ReplayToolResult(任务LLM日志查阅用，聊天回放不消费)；视图未布局(ChatBoxController.IsWidthReady)或坏档时跳过不阻断；
 * 每轮结束经SessionStore保存会话；工具调用以FunctionCall元素呈现，结果由PM下轮文本归纳。
 
 ### 与现有代码的关系
@@ -446,4 +446,5 @@ public sealed class PMTools(ITaskStore tasks, Func<int?> currentAppProvider, Des
 - [x] PM只读模型上下文工具落地(源自2026-12-24 PM测试现场：BugFix疑影响范围只能"按惯例"点名实体并请用户更正、视图绑定无从查证——此前PM工作区事实仅ListDataStores一项，提示词明文"模型事实以用户陈述为准"，可查证事实被反问用户)：新增两只读工具——①QueryAppModels(type?, nameFilter?)列当前应用模型清单(每行"类型 名称(ID)")，可按类型与名称部分匹配(大小写不敏感)过滤；②GetModelDetail(name, type?)按名定位(大小写敏感；查无返回相似名候选、跨类型重名以type消歧)：实体输出成员清单+持久化形态(DataStoreKind/存储名)+被引用来源，枚举输出枚举项，服务与代码视图输出源码(12000字符截断，DocOps.ReadAsync)、Live视图注明无源码；实体成员格式化自CommonModelSearchSkill.list_entity_fields抽为ModelLookup.FormatEntityMembers共用(输出不变)。系统提示词同步：工作区事实工具只读三项(ListDataStores/QueryAppModels/GetModelDetail)，增"模型事实先查证不反问"纪律——工具可查证的事实不得反问用户、不得凭惯例命名臆造，仅工作区查不到的事实(如界面布局问题的实际现象)才询问用户；PMTools两注释同步(七工具两写五读)。单测Tests/AI/PMToolsTest.cs(非LLM，4例：清单/过滤/实体详情/查无候选)全过，解决方案构建通过
 - [x] ViewScreenshot.cs移入Tools目录(2026-12-24)：AI/Skills/ViewScreenshot.cs→AI/Tools/ViewScreenshot.cs——该文件承载无头截图/布局助手ViewScreenshot与两个一等AIFunction(ViewLayoutFunction=get_view_layout、ViewScreenshotFunction=take_screenshot)，view-screenshot技能包已随一等函数化移除，文件不再属技能库，移至Tools与PMTools同目录语义一致；命名空间仍AppBoxDesign.AI、csproj默认通配无需改动，代码与文档现态无路径引用(ExpertAgentFactory按类型名引用)，仅历史变更日志保留旧路径记载
 - [x] 看板末列倒序(2026-12-24)：TaskKanBanView.ReloadAsync列内排序按列分化——末列(已完成/失败合并列)改UpdatedAt倒序(最近一次状态变更回写时刻即完成时刻)、最近完成的卡置顶免向下翻找，其余三列保持CreatedAt升序；「列与卡片」约定同步
+- [x] 任务LLM日志二级查看(2026-12-24)：任务详情对话框footer加「LLM日志」按钮(位于删除/关闭之前，仅待人工/已完成/失败三态显示——其余状态无会话或会话不完整)→Overlay堆叠二级对话框(MarkdownEditor只读展示)呈现该卡编排主会话与Plan步骤会话的消息记录：新增TaskLlmLog(AI/)按执行序拼Markdown(编排会话→步骤N｜类型｜模型｜步骤态章头；用户/AI文本、思考blockquote、工具调用参数与工具结果代码块——内容含三反引号时fence扩为四反引号防提前闭合；单条参数/结果超2000字符截断标注，防write_doc整篇文档撑爆；无存档/空历史会话整章跳过；formatRefs归一裸应用ID)；SessionReplay.ParseHistory增includeToolResults开关(默认false，PM聊天回放行为不变)增析role=tool的functionResult为ReplayToolResult(聊天ApplyTo不消费)；会话经AIRuntime.Sessions→SessionStore.ReadHistory只读读取，存储不可用时头部注记；新增Tests/AI/SessionReplayTest.cs(非LLM，8例：默认跳过工具结果/include开关/reasoning·text·functionCall映射/按Plan顺序分章与无存档跳章/超长截断/formatRefs归一/空存档跳过/无存储兜底)
 - [ ] 演进项(项目主管)：报表与工作流模型支持(对应专家+workflow/report技能包，含节点图编辑)、MAF函数审批门(run_skill_script按脚本写审批，只读包已自动放行)、技能包扩展(Permission专项包、实体索引操作、脚本沙箱隔离)、任务状态变化主动推送聊天(ITaskStore.Changed→系统消息)、看板多选批量派工(仍人工发起)、卡内步骤扇出并行(命中Workflows切换触发条件)、看板增强(卡片在线编辑/排序持久化/筛选UI/依赖图可视化)、PM绑定只读模型上下文工具(已全部落地：ListDataStores+QueryAppModels模型清单+GetModelDetail模型详情)。

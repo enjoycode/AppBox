@@ -8,7 +8,7 @@ namespace AppBoxDesign.AI;
 /// 会话历史回放：解析MAF会话存档(stateBag.*.messages，$type判别text/reasoning/functionCall/functionResult)
 /// 为最小回放条目并回放到消息区——user文本→AppendUserMessage、assistant文本→AppendAIContent、
 /// reasoning→AppendAIContent(thinking)、functionCall→AppendAIFunctionCall；
-/// tool结果不回放(契约：结果由PM下轮文本归纳)。用于重启读回/恢复会话后渲染历史，回放失败不阻断聊天。
+/// tool结果默认不回放(聊天契约：结果由PM下轮文本归纳)；includeToolResults=true时增析role=tool的functionResult为ReplayToolResult(任务LLM日志查阅用，见TaskLlmLog)。用于重启读回/恢复会话后渲染历史，回放失败不阻断聊天。
 /// </summary>
 internal static class SessionReplay
 {
@@ -31,8 +31,9 @@ internal static class SessionReplay
         }
     }
 
-    /// <summary>解析历史条目：非user/assistant角色与形态不符的条目跳过(tool结果按契约不回放)</summary>
-    internal static List<ReplayEntry> ParseHistory(List<JsonElement> history)
+    /// <summary>解析历史条目：非user/assistant(/tool)角色与形态不符的条目跳过；
+    /// 工具结果(role=tool/functionResult)默认不产出(聊天契约)，includeToolResults=true时增析为ReplayToolResult</summary>
+    internal static List<ReplayEntry> ParseHistory(List<JsonElement> history, bool includeToolResults = false)
     {
         var entries = new List<ReplayEntry>();
         foreach (var message in history)
@@ -71,13 +72,25 @@ internal static class SessionReplay
                                     nameElement.ValueKind == JsonValueKind.String &&
                                     !string.IsNullOrEmpty(nameElement.GetString()))
                                     entries.Add(new ReplayAiFunctionCall(nameElement.GetString()!,
-                                        content.TryGetProperty("arguments", out var args) ? ParseArguments(args) : null));
+                                        content.TryGetProperty("arguments", out var args)
+                                            ? ParseArguments(args)
+                                            : null));
                                 break;
                         }
                     }
+
+                    break;
+                case "tool" when includeToolResults:
+                    foreach (var content in contents.EnumerateArray())
+                        if (TryGetString(content, "$type", out var resultType) && resultType == "functionResult" &&
+                            TryGetString(content, "result", out var resultText) && resultText.Length > 0)
+                            entries.Add(new ReplayToolResult(
+                                TryGetString(content, "callId", out var callId) ? callId : null,
+                                resultText));
                     break;
             }
         }
+
         return entries;
     }
 
@@ -97,6 +110,8 @@ internal static class SessionReplay
                 case ReplayAiFunctionCall call:
                     controller.AppendAIFunctionCall(call.Name, call.Arguments);
                     break;
+                case ReplayToolResult:
+                    break; //聊天契约不回放工具结果到消息区(仅includeToolResults=true时产出，供日志查阅)
             }
         }
     }
@@ -113,6 +128,18 @@ internal static class SessionReplay
             return false;
         text = textElement.GetString() ?? string.Empty;
         return text.Length > 0;
+    }
+
+    //读取字符串属性(缺失或非字符串返回false)：供functionResult的result/callId解析
+    private static bool TryGetString(JsonElement content, string name, out string value)
+    {
+        value = string.Empty;
+        if (content.ValueKind != JsonValueKind.Object ||
+            !content.TryGetProperty(name, out var element) ||
+            element.ValueKind != JsonValueKind.String)
+            return false;
+        value = element.GetString() ?? string.Empty;
+        return true;
     }
 
     //参数值保留原始JsonElement(克隆脱离文档生命周期)：与在线路径MAF参数形态一致，FunctionCallElement按其形态渲染
@@ -135,3 +162,6 @@ internal sealed record ReplayUser(string Text) : ReplayEntry;
 internal sealed record ReplayAiText(string Text, bool Thinking) : ReplayEntry;
 
 internal sealed record ReplayAiFunctionCall(string Name, IDictionary<string, object?>? Arguments) : ReplayEntry;
+
+/// <summary>工具结果(role=tool/functionResult)：仅includeToolResults=true时产出，供日志查阅(聊天回放不消费)</summary>
+internal sealed record ReplayToolResult(string? CallId, string Text) : ReplayEntry;
