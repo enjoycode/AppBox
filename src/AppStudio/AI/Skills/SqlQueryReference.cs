@@ -74,9 +74,12 @@ internal static class SqlQueryReference
                                ### 2.1 单实体
                                实体实例上的InsertAsync/UpdateAsync/DeleteAsync(扩展方法，均可选传事务参数)。
 
-                               ### 2.2 批量更新/删除命令
+                               ### 2.2 批量/原子更新与删除命令
                                SqlUpdateCommand<T>：Where(条件) + Update(设置器) + Output(返回值选择器，可选) + ExecAsync(txn)。
                                SqlDeleteCommand<T>：Where(条件) + ExecAsync(txn)。
+                               SqlUpdateCommand也适用于仅更新单个或少量字段：无需查出实体再调整个UpdateAsync，Update只设置要改的字段。
+                               Update设置器可引用字段现值实现数据库原子加减(如原子扣减/累加库存量)：t.Amount = t.Amount - amount即一步完成读改写。
+                               Output返回值选择器取得本次更新后的字段值，配合原子设置器可实现原子变更并即时校验(见示例4)。
                                Output铁律：必须在ExecAsync之前声明；UpdateOutputs结果(Count与索引器)只能在ExecAsync执行完毕后读取。
 
                                ### 2.3 事务
