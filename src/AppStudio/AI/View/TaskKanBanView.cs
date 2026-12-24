@@ -85,7 +85,12 @@ internal sealed class TaskKanBanView : View
             {
                 var column = _columnsByStatus[statuses[0]];
                 column.Cards.Clear();
-                foreach (var task in all.Where(t => statuses.Contains(t.Status)).OrderBy(t => t.CreatedAt))
+                var matched = all.Where(t => statuses.Contains(t.Status));
+                //末列(已完成/失败合并列)按UpdatedAt倒序(最近一次状态变更回写时刻即完成/失败时刻)：最近完成的卡置顶，免向下翻找；其余列保持CreatedAt升序
+                var sorted = statuses.Contains(AITaskStatus.Done)
+                    ? matched.OrderByDescending(t => t.UpdatedAt)
+                    : matched.OrderBy(t => t.CreatedAt);
+                foreach (var task in sorted)
                     column.Cards.Add(task);
             }
 
@@ -131,7 +136,7 @@ internal sealed class TaskKanBanView : View
         if (_blockNotified.TryGetValue(key, out var last) && (now - last).TotalSeconds < 2)
             return; //拖拽悬停会反复触发OnAllowDrop，同目标2秒内只提示一次
         _blockNotified[key] = now;
-        Window.NotifyInfo( $"前序未完成，暂不可派工：{string.Join("、", missing)}");
+        Window.NotifyInfo($"前序未完成，暂不可派工：{string.Join("、", missing)}");
     }
 
     private void OnCardMoved(KanBanColumn<AITask> sourceColumn, int sourceIndex,
@@ -261,7 +266,7 @@ internal sealed class TaskKanBanView : View
 
         if (reason == WaitReason.Choice && string.IsNullOrWhiteSpace(body))
         {
-            Window.NotifyError( "待选择(Choice)必须填写回答");
+            Window.NotifyError("待选择(Choice)必须填写回答");
             return;
         }
 
@@ -433,7 +438,7 @@ internal sealed class TaskKanBanView : View
             return;
         if (!TaskTransitions.CanDelete(task))
         {
-            Window.NotifyError( "执行中/待人工卡不可删除：请先拖回待办");
+            Window.NotifyError("执行中/待人工卡不可删除：请先拖回待办");
             _ = ReloadAsync();
             return;
         }
