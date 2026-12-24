@@ -9,6 +9,8 @@ namespace AppBoxDesign.AI;
 /// 图片工具结果替换为一段简短文本提示，图片本身紧随其后以用户消息的形式追加，
 /// 适配器会将其转换为 input_image 项，模型即可在同一轮会话中看到图片。
 /// 会话历史保持不变（FunctionResultContent 中仍是原始 DataContent，供 UI 渲染）。
+/// 注意：自检工具为类基AIFunction、结果原样保留——截图工具返回DataContent实例，本类只需匹配实例形态
+/// (历史JsonElement兼容分支已随技能路径移除)。
 /// 当前由ExpertAgentFactory仅对视图专家包装（视图专家截图分析功能准备）。
 /// </summary>
 internal sealed class ScreenshotRelayChatClient : DelegatingChatClient

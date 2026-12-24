@@ -638,7 +638,6 @@ internal static class SkillMounts
             case ExpertKind.View:
                 skills.Add(new ViewModelOpsSkill(ctx));
                 skills.Add(new ModelDocOpsSkill(ctx));
-                skills.Add(new ViewScreenshotSkill(ctx));
                 skills.AddRange(EmbeddedSkillsLoader.LoadSkills(EmbeddedSkillsLoader.PixUiExpertSkillName));
                 break;
             default: //General兜底：全量专业包

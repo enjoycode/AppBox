@@ -107,6 +107,14 @@ internal sealed class ExpertAgentFactory : IDisposable
                 },
             },
         };
+        if (kind == ExpertKind.View)
+        {
+            //视图自检工具挂为一等AIFunction：类基子类绕过AIFunctionFactory的object返回JSON序列化，
+            //结果原样保留(布局工具返字符串、截图工具返DataContent实例)，中继只需匹配实例形态。
+            options.ChatOptions.Tools =
+                [new ViewLayoutFunction(_designContext), new ViewScreenshotFunction(_designContext)];
+        }
+
         if (provider is not null)
             options.AIContextProviders = [provider];
         return new Entry(new ChatClientAgent(chatClient, options), provider);
@@ -177,7 +185,7 @@ internal sealed class ExpertAgentFactory : IDisposable
         * 实体绑定走State<T>：PixUI输入组件多基于State<T>绑定，而实体实例是原生CLR属性——表单级绑定用系统为实体自动生成的Rx{实体名}实体(如RxOrder：字段与State<T>属性一一对应，Target承载实体实例，无须另行创建；Rx实体目前只映射实体字段为State<T>属性，引用与集合成员暂不生成，表单不要绑定引用/集合成员)；仅需监测单个属性时用entity.Observe(e => e.Name)转为State<TMember>。
         * 服务调用皆异步：伪代码中调用服务一律await(如await demo.OrderService.SaveOrder(newOrder))，有返回值时以变量承接(如var result = await ...)。
         * 整体读写：read_doc取全文→修改→write_doc整体写回；新建用create_view。
-        * 视觉自检：视图写完后用view-screenshot的take_screenshot无头截图核对布局(无需打开设计器；无头渲染无服务数据属正常，只检结构不检数据；截图失败不阻塞交付)。
+        * 自检：视图写完后先get_view_layout取运行期布局树(每节点类型+X/Y/W/H)核对结构；美化类需求或布局存疑时再take_screenshot无头截图视觉核对(无需打开设计器；无头渲染无服务数据属正常，只检结构不检数据；自检失败不阻塞交付)。
         * 细节取舍：布局与样式细节按常规默认处理，不为审美打断人工；结构性缺失(要绑定的服务/字段不存在)走ask_human。
         * 半成品记录自愈：模型记录在而read_doc报「找不到模型代码文档」时，用model-doc-ops修复(repair_doc重建文档，或delete_model清理后重建)，修复失败再ask_human。
         * 代码视图中的PixUI组件实现先load_skill加载pixui-expert：构造器/属性/事件与用法以其references手册为准，勿凭记忆臆造API。
