@@ -35,8 +35,8 @@ internal sealed class AILiveIntegrationTest
         """
         目标模型清单：
         1. Enum OrderStatus 新建：Pending(待处理);Completed(已完成);Cancelled(已取消)
-        2. Entity Order 新建：OrderNo(String非空)、Amount(Decimal非空默认0)、Status(Enum引用OrderStatus)、Items(EntitySet指向OrderItem)
-        3. Entity OrderItem 新建：Quantity(Int32非空默认1)、Price(Decimal非空默认0)、Order(EntityRef指向Order)
+        2. Entity Order 新建：映射数据库→Default，主键OrderNo；OrderNo(String非空)、Amount(Decimal非空默认0)、Status(Enum引用OrderStatus)、Items(EntitySet指向OrderItem)
+        3. Entity OrderItem 新建：映射数据库→Default，主键Id；Id(Int32非空默认0)、Quantity(Int32非空默认1)、Price(Decimal非空默认0)、Order(EntityRef指向Order)
         4. Service OrderService 新建：CreateOrder(插入订单与明细)、GetOrders(按状态查询)
         互相引用说明：Order与OrderItem为双向引用组，必须合入同一步。
         依赖顺序：OrderStatus → [Order+OrderItem] → OrderService

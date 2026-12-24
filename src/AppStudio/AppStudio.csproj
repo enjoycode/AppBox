@@ -15,6 +15,7 @@
         <ProjectReference Include="..\..\ext\PixUI\src\PixUI.AIChatBox\PixUI.AIChatBox.csproj" />
         <ProjectReference Include="..\..\ext\PixUI\src\PixUI.KanBan\PixUI.KanBan.csproj" />
         <ProjectReference Include="..\..\ext\PixUI\src\PixUI.MarkdownEditor\PixUI.MarkdownEditor.csproj" />
+        <ProjectReference Include="..\..\ext\PixUI\src\PixUI.Platform.Headless\PixUI.Platform.Headless.csproj" />
         <ProjectReference Include="..\..\ext\PixUI\src\PixUI.ChainExtensions\PixUI.ChainExtensions.csproj" />
         <ProjectReference Include="..\..\ext\PixUI\src\PixUI.CodeEditor.Roslyn\PixUI.CodeEditor.Roslyn.csproj" />
         <ProjectReference Include="..\..\ext\PixUI\src\PixUI.CodeEditor.Text\PixUI.CodeEditor.Text.csproj" />

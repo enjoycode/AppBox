@@ -1,7 +1,6 @@
 #if !__WEB__
 using System.Diagnostics;
 using System.Reflection;
-using System.Runtime.Loader;
 using PixUI;
 
 namespace AppBoxDesign;
@@ -72,29 +71,6 @@ internal sealed class DesktopPreviewer : View //TODO: rename to EmbedPreviewer
         //Sync outline view
         _controller.CurrentWidget = _containerRef.Child;
         _controller.RefreshOutlineAction?.Invoke();
-    }
-}
-
-internal sealed class ViewAssemblyLoader : AssemblyLoadContext
-{
-    public ViewAssemblyLoader() : base(true) { }
-
-    public Assembly LoadViewAssembly(byte[] asmData)
-    {
-        if (asmData == null)
-            throw new ArgumentNullException(nameof(asmData));
-
-        using var oms = new MemoryStream(asmData);
-        return LoadFromStream(oms);
-    }
-
-    protected override Assembly? Load(AssemblyName assemblyName)
-    {
-#if DEBUG
-        Console.WriteLine($"ViewAssemblyLoader.Load: {assemblyName.Name}");
-#endif
-        //目前实现是所有依赖的其他模型已经打包入预览用的程序集
-        return null;
     }
 }
 #endif

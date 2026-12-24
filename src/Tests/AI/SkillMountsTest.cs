@@ -38,8 +38,7 @@ internal class SkillMountsTest
     [Test]
     public void LoadSkills_MissingSkill_Throws()
     {
-        Assert.Throws<InvalidOperationException>(
-            () => EmbeddedSkillsLoader.LoadSkills("no-such-skill").ToList());
+        Assert.Throws<InvalidOperationException>(() => EmbeddedSkillsLoader.LoadSkills("no-such-skill").ToList());
     }
 
     [Test]
@@ -68,6 +67,19 @@ internal class SkillMountsTest
         {
             var names = SkillMounts.For(kind, null!).Select(s => s.Frontmatter.Name).ToList();
             Assert.That(names, Does.Not.Contain("model-doc-ops"), "kind=" + kind);
+        }
+    }
+
+    [Test]
+    public void SkillMounts_ViewScreenshot_MountedForViewOnly()
+    {
+        var viewNames = SkillMounts.For(ExpertKind.View, null!).Select(s => s.Frontmatter.Name).ToList();
+        Assert.That(viewNames, Does.Contain("view-screenshot"));
+        foreach (var kind in new[]
+                     { ExpertKind.Entity, ExpertKind.Service, ExpertKind.General, ExpertKind.Orchestrator })
+        {
+            var names = SkillMounts.For(kind, null!).Select(s => s.Frontmatter.Name).ToList();
+            Assert.That(names, Does.Not.Contain("view-screenshot"), "kind=" + kind);
         }
     }
 }

@@ -177,6 +177,7 @@ internal sealed class ExpertAgentFactory : IDisposable
         * 实体绑定走State<T>：PixUI输入组件多基于State<T>绑定，而实体实例是原生CLR属性——表单级绑定用系统为实体自动生成的Rx{实体名}实体(如RxOrder：字段与State<T>属性一一对应，Target承载实体实例，无须另行创建；Rx实体目前只映射实体字段为State<T>属性，引用与集合成员暂不生成，表单不要绑定引用/集合成员)；仅需监测单个属性时用entity.Observe(e => e.Name)转为State<TMember>。
         * 服务调用皆异步：伪代码中调用服务一律await(如await demo.OrderService.SaveOrder(newOrder))，有返回值时以变量承接(如var result = await ...)。
         * 整体读写：read_doc取全文→修改→write_doc整体写回；新建用create_view。
+        * 视觉自检：视图写完后用view-screenshot的take_screenshot无头截图核对布局(无需打开设计器；无头渲染无服务数据属正常，只检结构不检数据；截图失败不阻塞交付)。
         * 细节取舍：布局与样式细节按常规默认处理，不为审美打断人工；结构性缺失(要绑定的服务/字段不存在)走ask_human。
         * 半成品记录自愈：模型记录在而read_doc报「找不到模型代码文档」时，用model-doc-ops修复(repair_doc重建文档，或delete_model清理后重建)，修复失败再ask_human。
         * 代码视图中的PixUI组件实现先load_skill加载pixui-expert：构造器/属性/事件与用法以其references手册为准，勿凭记忆臆造API。
@@ -207,6 +208,7 @@ internal sealed class ExpertAgentFactory : IDisposable
         * 互引合批：互相引用的模型(如Order与OrderItem双向引用)必须合入同一步的targetModels——循环引用无法由先后序表达。
         * 合批减步：同类型且无先后依赖的多个模型尽量合入一步；步骤数宁少勿多，简单需求就是一步Plan。
         * v1编辑域仅四类：设计涉及工作流/报表/权限等域外模型时不得入Plan——在JSON前用一行说明将其剔除(交人工)，只编排域内步骤。
+        * 域内缺上游不得剔除：域内步骤的引用目标在设计中未提供且工作区查无(如服务方法返回类型实体不在清单且find_model核实不存在)时，该步骤仍须入Plan——剔除说明仅限域外类型；缺口由执行步诊断失败(Failed)或执行专家ask_human(WaitingForHuman)留痕，不得在编排层剔除造成假完成。
 
         ## 收尾Result摘要(全部步骤Done后输出)
         * Feature：产物清单(逐个模型标注类型与新建或修改)+各步要点结论+未尽事项(含被剔除的域外项)。
