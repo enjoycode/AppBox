@@ -104,6 +104,10 @@ internal static class NewEntityMember
         return false;
     }
 
+    /// <summary>
+    /// 构造EntityRef成员：Sql存储时同时创建外键字段并直接AddMember入模(外键须先赋号，FKMemberIds方能捕获真实MemberId)，
+    /// 因此返回值仅含EntityRef成员；调用方对返回值AddMember后保存/再生代码文档即可
+    /// </summary>
     internal static EntityMember[] NewEntityRef(DesignContext ctx, ModelNode node, string name,
         string[] refIds, bool allowNull)
     {
@@ -150,7 +154,9 @@ internal static class NewEntityMember
         {
             var refModel = refModels[0]; //暂聚合引用以第一个的主键作为外键的名称
             var pkLen = refModel.SqlStoreOptions!.PrimaryKeys.Length;
-            fkMemberIds = new short[pkLen];
+            //先整体预检外键名称冲突，避免多主键逐个入模时部分写入
+            var fkNames = new string[pkLen];
+            var fkFieldTypes = new EntityFieldType[pkLen];
             for (var i = 0; i < pkLen; i++)
             {
                 var pk = refModel.SqlStoreOptions!.PrimaryKeys[i];
@@ -158,9 +164,20 @@ internal static class NewEntityMember
                 var fkName = $"{name}{pkMemberModel.Name}";
                 if (model.Members.Any(t => t.Name == fkName))
                     throw new Exception($"Name has exists: {fkName}");
-                var fk = new EntityFieldMember(model, fkName, pkMemberModel.FieldType, allowNull,
+                fkNames[i] = fkName;
+                fkFieldTypes[i] = pkMemberModel.FieldType;
+            }
+
+            //外键成员必须先AddMember赋号(MemberId在AddMember中才分配)，再构造EntityRefMember捕获FKMemberIds；
+            //否则FKMemberIds捕获到0，代码生成/存储层GetMember(0)将抛"Member not exists with id:0"，
+            //代码文档再生中断而元数据已写入，形成"设计有成员、编译基线缺失"的不同步状态。
+            //外键已在方法内入模，因此返回值仅含EntityRef成员，调用方对返回值AddMember即可
+            fkMemberIds = new short[pkLen];
+            for (var i = 0; i < pkLen; i++)
+            {
+                var fk = new EntityFieldMember(model, fkNames[i], fkFieldTypes[i], allowNull,
                     true);
-                res.Add(fk);
+                model.AddMember(fk);
                 fkMemberIds[i] = fk.MemberId;
             }
         }
