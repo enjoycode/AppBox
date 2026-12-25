@@ -104,6 +104,9 @@ internal sealed class ExpertAgentFactory : IDisposable
         var options = new ChatClientAgentOptions
         {
             Name = $"{kind}Expert",
+            //归档丢用户消息治愈：DeltaChatHistoryProvider以引用差量持久化取代官方「排除ChatHistory归属」过滤
+            //(压缩装饰器下治愈上游#6972/#8441——详见其类型remarks与变更日志2026-12-25)
+            ChatHistoryProvider = new DeltaChatHistoryProvider(),
             ChatOptions = new ChatOptions
             {
                 Instructions = GetInstructions(kind),

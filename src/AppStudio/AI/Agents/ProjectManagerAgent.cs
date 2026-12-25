@@ -100,34 +100,48 @@ internal static class ProjectManagerAgent
         var registry = AIRuntime.Providers; //配置面懒建保证可用(Build必在AIRuntime.Initialize/InitializeForTests之后)
         var tools = new PMTools(AIRuntime.Tasks!, () => ((DesignStore)context.DesignUIService).ActiveAppId.Value,
             context);
-        return new ChatClientAgent(registry.GetChatClient(registry.GetBinding(BindingKey)), new ChatClientAgentOptions
-        {
-            Name = "ProjectManager",
-            ChatOptions = new ChatOptions
-            {
-                Instructions = INSTRUCTIONS,
-                Temperature = 0.4f,
-                AllowMultipleToolCalls = true,
-                //推理High档+要求输出摘要：适配器映射为reasoning.summary=concise，落盘与重放的始终只是summary字段(GetSummaryText)。
-                //Splash忽略summary且默认档即high——此为正确性与可移植配置(直连OpenAI官方时获得简略摘要)。
-                Reasoning = new ReasoningOptions
-                {
-                    Effort = ReasoningEffort.High,
-                    Output = ReasoningOutput.Summary,
-                },
-                Tools =
-                [
-                    AIFunctionFactory.Create(tools.CreateTask),
-                    AIFunctionFactory.Create(tools.UpdateTaskDesign),
-                    AIFunctionFactory.Create(tools.QueryTasks),
-                    AIFunctionFactory.Create(tools.GetTask),
-                    AIFunctionFactory.Create(tools.ListDataStores),
-                    AIFunctionFactory.Create(tools.QueryAppModels),
-                    AIFunctionFactory.Create(tools.GetModelDetail),
-                ],
-            },
-        });
+        return BuildAgent(registry,
+        [
+            AIFunctionFactory.Create(tools.CreateTask),
+            AIFunctionFactory.Create(tools.UpdateTaskDesign),
+            AIFunctionFactory.Create(tools.QueryTasks),
+            AIFunctionFactory.Create(tools.GetTask),
+            AIFunctionFactory.Create(tools.ListDataStores),
+            AIFunctionFactory.Create(tools.QueryAppModels),
+            AIFunctionFactory.Create(tools.GetModelDetail),
+        ]);
     }
+
+    /// <summary>
+    /// 构建PM Agent(依赖注入，L0测试接缝——不依赖AIRuntime静态面与DesignContext脚手架)：
+    /// 会话压缩经builder级挂载(chatClient.AsBuilder().UseAIContextProviders(...)，与ExpertAgentFactory同模式——
+    /// agent级options.AIContextProviders每次RunAsync仅执行一次，管不住工具循环内增长)；
+    /// PM工具为ChatOptions一等函数，经FunctionInvokingChatClient执行，与装饰器位置无关。
+    /// </summary>
+    internal static AIAgent BuildAgent(LlmProviderRegistry registry, IList<AITool> tools) =>
+        registry.GetChatClient(registry.GetBinding(BindingKey))
+            .AsBuilder()
+            .UseAIContextProviders(ExpertCompaction.CreateProvider())
+            .BuildAIAgent(new ChatClientAgentOptions
+            {
+                Name = "ProjectManager",
+                //归档丢用户消息治愈：与ExpertAgentFactory同接线(DeltaChatHistoryProvider引用差量持久化——详见其类型remarks与变更日志2026-12-25)
+                ChatHistoryProvider = new DeltaChatHistoryProvider(),
+                ChatOptions = new ChatOptions
+                {
+                    Instructions = INSTRUCTIONS,
+                    Temperature = 0.4f,
+                    AllowMultipleToolCalls = true,
+                    //推理High档+要求输出摘要：适配器映射为reasoning.summary=concise，落盘与重放的始终只是summary字段(GetSummaryText)。
+                    //Splash忽略summary且默认档即high——此为正确性与可移植配置(直连OpenAI官方时获得简略摘要)。
+                    Reasoning = new ReasoningOptions
+                    {
+                        Effort = ReasoningEffort.High,
+                        Output = ReasoningOutput.Summary,
+                    },
+                    Tools = [.. tools],
+                },
+            });
 
     /// <summary>正式系统提示词(系统提示词待办已落地)</summary>
     private const string INSTRUCTIONS =

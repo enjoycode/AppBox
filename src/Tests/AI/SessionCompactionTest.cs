@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using AppBoxDesign.AI;
 using Microsoft.Agents.AI;
 using Microsoft.Agents.AI.Compaction;
@@ -18,6 +19,7 @@ namespace Tests.AI;
 /// ④端到端：真ChatClientAgent运行中转发消息被压缩(旧工具调用组折叠、近期结果保留、运行正常收尾)；
 /// ⑤工厂Build为专家真实挂载CompactionProvider(PeekCompactionProvider接缝)；
 /// ⑥会话存档新增的压缩状态条目(messagegroups)不干扰SessionReplay(LLM日志)解析。
+/// ⑦DeltaChatHistoryProvider存档治愈钉住：压缩装饰器下用户消息落盘、两轮同文本不重复、官方旧档与重启重载兼容、专家/PM接线。
 /// 索引构建(CompactionMessageIndex.Create)为1.28.0内部API，机制测试经CompactionProvider.InvokingAsync
 /// 公共路径驱动(与官方CompactionProviderTests同法)，以provider返回的消息列表为观测面。
 /// </summary>
@@ -189,6 +191,8 @@ internal class SessionCompactionTest
 
     private static string EchoTool(string text) => "echo:" + text;
 
+    private static string PmProbe(string text) => "probe:" + text;
+
     [Test]
     public async Task EndToEnd_ForwardedMessagesCompacted()
     {
@@ -237,6 +241,31 @@ internal class SessionCompactionTest
             Is.True, "末轮：最新工具结果应保留");
     }
 
+    [Test]
+    public async Task EndToEnd_Control_WithoutProvider_ArchivesUserMessage()
+    {
+        //对照：同款桩+工具链但不挂压缩装饰器(直构ChatClientAgent，即接入前旧挂法)——用户输入应正常归档，
+        //证明异常与builder级装饰器接线相关而非桩/工具链本身。
+        var captured = new List<List<ChatMessage>>();
+        AIFunction echo = AIFunctionFactory.Create((Func<string, string>)EchoTool);
+        var sessions = new SessionStore(Path.Combine(_dir, "sessions"));
+        Directory.CreateDirectory(Path.Combine(_dir, "sessions"));
+
+        var agent = new ChatClientAgent(new CapturingChatClient(captured, echo.Name), new ChatClientAgentOptions
+        {
+            Name = "ControlRepro",
+            ChatOptions = new ChatOptions { Tools = [echo] },
+        });
+        var session = await agent.CreateSessionAsync();
+        await agent.RunAsync("go", session);
+        await sessions.SaveAsync(agent, "task-control-s0", session);
+
+        var entries = SessionReplay.ParseHistory(sessions.ReadHistory("task-control-s0"));
+        var users = entries.OfType<ReplayUser>().ToList();
+        Assert.That(users, Has.Count.EqualTo(1), "对照：用户输入应正常归档");
+        Assert.That(users[0].Text, Does.Contain("go"));
+    }
+
     #endregion
 
     #region ====工厂挂载与存档兼容====
@@ -256,6 +285,37 @@ internal class SessionCompactionTest
     }
 
     [Test]
+    public async Task PmAgent_BuilderWiring_ToolLoopCompactsAtProductionThreshold()
+    {
+        //PM单例构建接缝(BuildAgent：依赖注入，无DesignContext/AIRuntime脚手架)：与生产同款builder级挂载+生产阈值管线，
+        //脚本化18个工具轮使工具调用组超出硬地板16且消息数超24：工具每轮照常执行，末轮转发列表中最旧两组已折叠为摘要。
+        var captured = new List<List<ChatMessage>>();
+        var registry = new LlmProviderRegistry(Path.Combine(_dir, "providers.json"))
+        {
+            ChatClientFactory = _ => new CapturingChatClient(captured, "PmProbe", 18, "pm-done"),
+        };
+        AIFunction probe = AIFunctionFactory.Create((Func<string, string>)PmProbe, "PmProbe");
+        var agent = ProjectManagerAgent.BuildAgent(registry, [probe]);
+        var session = await agent.CreateSessionAsync();
+        var reply = await agent.RunAsync("盘点", session);
+
+        Assert.That(reply.Text, Does.Contain("pm-done"), "PM运行应正常收尾");
+        Assert.That(captured, Has.Count.EqualTo(19), "18个工具轮加1个收尾轮");
+
+        //末轮：最旧两个工具调用组(超出硬地板16组者)已折叠，摘要保留工具名与结果记录
+        var last = captured[^1];
+        Assert.That(last.Any(m => m.Contents.OfType<FunctionCallContent>().Any(c => c.CallId == "c1")), Is.False,
+            "PM末轮：最旧工具调用组应已折叠");
+        Assert.That(last.Any(m => m.Contents.OfType<FunctionCallContent>().Any(c => c.CallId == "c2")), Is.False,
+            "PM末轮：次旧工具调用组应已折叠");
+        Assert.That(last.Any(m => m.Contents.OfType<TextContent>().Any(t => t.Text!.Contains("[Tool Calls]"))), Is.True,
+            "PM末轮：应含折叠摘要");
+        Assert.That(last.Any(m => m.Contents.OfType<FunctionResultContent>()
+                .Any(c => c.Result?.ToString()?.Contains("probe:turn-18") == true)),
+            Is.True, "PM末轮：最新工具结果应保留(工具每轮照常执行)");
+    }
+
+    [Test]
     public void SessionReplay_IgnoresCompactionStateEntry()
     {
         var sessions = new SessionStore(Path.Combine(_dir, "sessions"));
@@ -270,6 +330,242 @@ internal class SessionCompactionTest
         Assert.That(entries, Has.Count.EqualTo(2), "压缩状态条目不应被误认为会话历史");
         Assert.That(entries[0], Is.EqualTo(new ReplayUser("hello")));
         Assert.That(entries[1], Is.EqualTo(new ReplayAiText("hi", Thinking: false)));
+    }
+
+    [Test]
+    public async Task EndToEnd_Anomaly_CompactedRunLosesUserMessageFromArchive()
+    {
+        //上游缺陷表征钉(根因已核实：builder级CompactionProvider对压缩索引内全部消息就地盖ChatHistory来源标记，
+        //官方默认历史提供者运行末按归属过滤将其排除——microsoft/agent-framework#6972、#8441，修复PR #8461停滞待审，
+        //2026-12-25核查1.29.0与main均未修复)：本例以默认provider手工构建、保留缺陷行为表征；AppBox生产侧已经
+        //DeltaChatHistoryProvider(引用差量持久化)治愈，见下方Delta区例。上游修复落地后把本例断言翻转为「应保留」。
+        var captured = new List<List<ChatMessage>>();
+        AIFunction echo = AIFunctionFactory.Create((Func<string, string>)EchoTool);
+        var sessions = new SessionStore(Path.Combine(_dir, "sessions"));
+        Directory.CreateDirectory(Path.Combine(_dir, "sessions"));
+
+        var pipeline = new PipelineCompactionStrategy(new CompactionStrategy[]
+        {
+            new ToolResultCompactionStrategy(CompactionTriggers.MessagesExceed(4), minimumPreservedGroups: 1),
+        });
+        var agent = new CapturingChatClient(captured, echo.Name).AsBuilder()
+            .UseAIContextProviders(new CompactionProvider(pipeline))
+            .BuildAIAgent(new ChatClientAgentOptions
+            {
+                Name = "AnomalyRepro",
+                ChatOptions = new ChatOptions { Tools = [echo] },
+            });
+        var session = await agent.CreateSessionAsync();
+        await agent.RunAsync("go", session);
+        await sessions.SaveAsync(agent, "task-anomaly-s0", session);
+
+        var entries = SessionReplay.ParseHistory(sessions.ReadHistory("task-anomaly-s0"));
+        Assert.That(entries.OfType<ReplayUser>(), Is.Empty,
+            "异常表征：用户输入消息应缺失于归档(s3现场行为)——修复后翻转本断言");
+        Assert.That(entries.OfType<ReplayAiFunctionCall>(), Is.Not.Empty, "工具调用消息应正常归档");
+
+        //s3现场签名同步钉住：提示词仅存于压缩状态User组(压缩侧可见、历史归档缺失)
+        using (var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(_dir, "sessions", "task-anomaly-s0.json"))))
+        {
+            var groups = doc.RootElement.GetProperty("stateBag")
+                .GetProperty("PipelineCompactionStrategy").GetProperty("messagegroups");
+            var userGroups = groups.EnumerateArray().Count(g => g.GetProperty("kind").GetString() == "User");
+            Assert.That(userGroups, Is.EqualTo(1), "压缩状态应保有User组(提示词在压缩侧存在)");
+        }
+    }
+
+    #endregion
+
+    #region ====Delta历史提供者(归档丢用户消息治愈)====
+
+    [Test]
+    public async Task DeltaProvider_CompactedRun_ArchivesUserMessage()
+    {
+        //与异常表征例A/B对照：同款桩+工具链+builder级压缩(小阈值管线)，仅多options.ChatHistoryProvider=DeltaChatHistoryProvider
+        //——用户输入消息应照常归档，且压缩状态User组在(证明压缩装饰器确实生效、与异常例同前提)。
+        var captured = new List<List<ChatMessage>>();
+        AIFunction echo = AIFunctionFactory.Create((Func<string, string>)EchoTool);
+        var sessions = new SessionStore(Path.Combine(_dir, "sessions"));
+        Directory.CreateDirectory(Path.Combine(_dir, "sessions"));
+
+        var pipeline = new PipelineCompactionStrategy(new CompactionStrategy[]
+        {
+            new ToolResultCompactionStrategy(CompactionTriggers.MessagesExceed(4), minimumPreservedGroups: 1),
+        });
+        var agent = new CapturingChatClient(captured, echo.Name).AsBuilder()
+            .UseAIContextProviders(new CompactionProvider(pipeline))
+            .BuildAIAgent(new ChatClientAgentOptions
+            {
+                Name = "DeltaRepro",
+                ChatHistoryProvider = new DeltaChatHistoryProvider(),
+                ChatOptions = new ChatOptions { Tools = [echo] },
+            });
+        var session = await agent.CreateSessionAsync();
+        await agent.RunAsync("go", session);
+        await sessions.SaveAsync(agent, "task-delta-s0", session);
+
+        var entries = SessionReplay.ParseHistory(sessions.ReadHistory("task-delta-s0"));
+        var users = entries.OfType<ReplayUser>().ToList();
+        Assert.That(users, Has.Count.EqualTo(1), "Delta提供者：压缩装饰器下用户输入应照常归档(异常例对照)");
+        Assert.That(users[0].Text, Does.Contain("go"));
+        Assert.That(entries.OfType<ReplayAiFunctionCall>(), Is.Not.Empty, "工具调用消息应正常归档");
+
+        using (var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(_dir, "sessions", "task-delta-s0.json"))))
+        {
+            var groups = doc.RootElement.GetProperty("stateBag")
+                .GetProperty("PipelineCompactionStrategy").GetProperty("messagegroups");
+            var userGroups = groups.EnumerateArray().Count(g => g.GetProperty("kind").GetString() == "User");
+            Assert.That(userGroups, Is.EqualTo(1), "压缩状态应保有User组(压缩装饰器确已生效)");
+        }
+    }
+
+    [Test]
+    public async Task DeltaProvider_TwoRuns_IdenticalInput_NoDuplicationBothPreserved()
+    {
+        //两轮运行(同一会话，生产阈值管线)：第二轮输入与首轮同文本——钉住引用比较语义
+        //(按内容去重会误杀；同文本两次合法输入引用不同应均保留)；历史不重复归档、时序正确。
+        var captured = new List<List<ChatMessage>>();
+        AIFunction echo = AIFunctionFactory.Create((Func<string, string>)EchoTool);
+        var sessions = new SessionStore(Path.Combine(_dir, "sessions"));
+        Directory.CreateDirectory(Path.Combine(_dir, "sessions"));
+
+        var agent = new CapturingChatClient(captured, echo.Name, toolTurns: 1).AsBuilder()
+            .UseAIContextProviders(ExpertCompaction.CreateProvider())
+            .BuildAIAgent(new ChatClientAgentOptions
+            {
+                Name = "DeltaTwoRuns",
+                ChatHistoryProvider = new DeltaChatHistoryProvider(),
+                ChatOptions = new ChatOptions { Tools = [echo] },
+            });
+        var session = await agent.CreateSessionAsync();
+        await agent.RunAsync("go", session);
+        await agent.RunAsync("go", session);
+        await sessions.SaveAsync(agent, "task-delta-2runs", session);
+
+        var entries = SessionReplay.ParseHistory(sessions.ReadHistory("task-delta-2runs"));
+        var users = entries.OfType<ReplayUser>().ToList();
+        Assert.That(users, Has.Count.EqualTo(2), "同文本两轮输入应各归档一次(引用差量不按内容误杀)");
+        Assert.That(users.All(u => u.Text.Contains("go")), Is.True);
+        //首轮1工具轮+收尾、第二轮(调用计数已超toolTurns)仅收尾：条目数钉死无重复归档
+        Assert.That(entries, Has.Count.EqualTo(5), "归档条目：2用户+1工具调用+2收尾文本(工具结果默认不回放)");
+        Assert.That(entries.OfType<ReplayAiFunctionCall>().ToList(), Has.Count.EqualTo(1), "工具调用应仅首轮归档");
+        Assert.That(entries.OfType<ReplayAiText>().Count(t => t.Text == "done"), Is.EqualTo(2), "两轮收尾文本各一次");
+        Assert.That(entries[0], Is.InstanceOf<ReplayUser>(), "时序：首条应为用户输入");
+    }
+
+    [Test]
+    public async Task DeltaProvider_OfficialArchive_ContinuesWithoutDuplication()
+    {
+        //旧档兼容：既有会话档案由官方InMemoryChatHistoryProvider写入(状态键=InMemoryChatHistoryProvider)——
+        //Delta提供者读入续跑后历史不重复归档、新输入照常归档；状态键仍为官方键(兼容契约)。
+        var captured = new List<List<ChatMessage>>();
+        AIFunction echo = AIFunctionFactory.Create((Func<string, string>)EchoTool);
+        var sessions = new SessionStore(Path.Combine(_dir, "sessions"));
+        Directory.CreateDirectory(Path.Combine(_dir, "sessions"));
+
+        //阶段1：官方默认提供者(未设ChatHistoryProvider)写旧档
+        var legacy = new ChatClientAgent(new TextOnlyChatClient("legacy-done"), new ChatClientAgentOptions
+        {
+            Name = "Legacy",
+            ChatOptions = new ChatOptions { Tools = [echo] },
+        });
+        var legacySession = await legacy.CreateSessionAsync();
+        await legacy.RunAsync("first", legacySession);
+        await sessions.SaveAsync(legacy, "task-delta-compat", legacySession);
+
+        //阶段2：Delta提供者读入旧档续跑(模拟升级后重启)
+        var agent = new CapturingChatClient(captured, echo.Name, toolTurns: 0).AsBuilder()
+            .UseAIContextProviders(ExpertCompaction.CreateProvider())
+            .BuildAIAgent(new ChatClientAgentOptions
+            {
+                Name = "DeltaCompat",
+                ChatHistoryProvider = new DeltaChatHistoryProvider(),
+                ChatOptions = new ChatOptions { Tools = [echo] },
+            });
+        var loaded = await sessions.LoadAsync(agent, "task-delta-compat");
+        Assert.That(loaded, Is.Not.Null, "旧档应能被Delta提供者读入(状态键/形态兼容)");
+        await agent.RunAsync("second", loaded!);
+        await sessions.SaveAsync(agent, "task-delta-compat", loaded!);
+
+        var entries = SessionReplay.ParseHistory(sessions.ReadHistory("task-delta-compat"));
+        var users = entries.OfType<ReplayUser>().ToList();
+        Assert.That(users, Has.Count.EqualTo(2), "旧档用户消息保留+新轮输入归档，不缺不重");
+        Assert.That(users[0].Text, Does.Contain("first"), "旧档消息应时序在前");
+        Assert.That(users[1].Text, Does.Contain("second"));
+        Assert.That(entries.OfType<ReplayAiText>().Count(t => t.Text == "legacy-done"), Is.EqualTo(1), "旧档助手消息不应重复归档");
+
+        //兼容契约：状态键仍为官方默认键(既有档案与SessionStore/SessionReplay按此键识别)
+        using (var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(_dir, "sessions", "task-delta-compat.json"))))
+        {
+            Assert.That(doc.RootElement.GetProperty("stateBag")
+                    .TryGetProperty("InMemoryChatHistoryProvider", out _), Is.True,
+                "Delta提供者应以官方状态键InMemoryChatHistoryProvider落盘");
+        }
+    }
+
+    [Test]
+    public async Task DeltaProvider_ReloadSameSession_SameInputAgain_NoDuplication()
+    {
+        //重启重载场景：Delta提供者写档(含压缩状态与盖戳)→新agent实例读入(反序列化重建消息实例)→
+        //同文本再跑一轮：归档不重复(成员差量不受实例重建影响)、新输入照常归档。
+        AIFunction echo = AIFunctionFactory.Create((Func<string, string>)EchoTool);
+        var sessions = new SessionStore(Path.Combine(_dir, "sessions"));
+        Directory.CreateDirectory(Path.Combine(_dir, "sessions"));
+
+        var capturedA = new List<List<ChatMessage>>();
+        var agentA = new CapturingChatClient(capturedA, echo.Name, toolTurns: 1).AsBuilder()
+            .UseAIContextProviders(ExpertCompaction.CreateProvider())
+            .BuildAIAgent(new ChatClientAgentOptions
+            {
+                Name = "DeltaReloadA",
+                ChatHistoryProvider = new DeltaChatHistoryProvider(),
+                ChatOptions = new ChatOptions { Tools = [echo] },
+            });
+        var sessionA = await agentA.CreateSessionAsync();
+        await agentA.RunAsync("go", sessionA);
+        await sessions.SaveAsync(agentA, "task-delta-reload", sessionA);
+
+        //新agent实例模拟重启(压缩状态与历史随反序列化重建)
+        var capturedB = new List<List<ChatMessage>>();
+        var agentB = new CapturingChatClient(capturedB, echo.Name, toolTurns: 0).AsBuilder()
+            .UseAIContextProviders(ExpertCompaction.CreateProvider())
+            .BuildAIAgent(new ChatClientAgentOptions
+            {
+                Name = "DeltaReloadB",
+                ChatHistoryProvider = new DeltaChatHistoryProvider(),
+                ChatOptions = new ChatOptions { Tools = [echo] },
+            });
+        var sessionB = await sessions.LoadAsync(agentB, "task-delta-reload");
+        Assert.That(sessionB, Is.Not.Null);
+        await agentB.RunAsync("go", sessionB!);
+        await sessions.SaveAsync(agentB, "task-delta-reload", sessionB!);
+
+        var entries = SessionReplay.ParseHistory(sessions.ReadHistory("task-delta-reload"));
+        var users = entries.OfType<ReplayUser>().ToList();
+        Assert.That(users, Has.Count.EqualTo(2), "重启重载后同文本新轮输入应归档、旧历史不重复归档");
+        Assert.That(entries.OfType<ReplayAiText>().Count(t => t.Text == "done"), Is.EqualTo(2), "两轮收尾文本各一次");
+        Assert.That(entries.OfType<ReplayAiFunctionCall>().ToList(), Has.Count.EqualTo(1), "工具调用应仅首轮归档");
+    }
+
+    [Test]
+    public void Factories_AttachDeltaHistoryProvider()
+    {
+        //装配接线钉住：专家工厂Build与PM BuildAgent均经options.ChatHistoryProvider挂载DeltaChatHistoryProvider
+        //(ChatClientAgent.ChatHistoryProvider为公开只读属性，直接可见)。
+        var registry = new LlmProviderRegistry(Path.Combine(_dir, "providers.json"))
+        {
+            ChatClientFactory = _ => new TextOnlyChatClient("ok"),
+        };
+        using var factory = new ExpertAgentFactory(null!, registry);
+        var expert = factory.Get(ExpertKind.Service);
+        Assert.That(expert, Is.InstanceOf<ChatClientAgent>());
+        Assert.That(((ChatClientAgent)expert).ChatHistoryProvider, Is.InstanceOf<DeltaChatHistoryProvider>(),
+            "专家工厂应挂载DeltaChatHistoryProvider");
+
+        var pm = ProjectManagerAgent.BuildAgent(registry, []);
+        Assert.That(pm, Is.InstanceOf<ChatClientAgent>());
+        Assert.That(((ChatClientAgent)pm).ChatHistoryProvider, Is.InstanceOf<DeltaChatHistoryProvider>(),
+            "PM BuildAgent应挂载DeltaChatHistoryProvider");
     }
 
     #endregion
@@ -296,8 +592,12 @@ internal class SessionCompactionTest
         public void Dispose() { }
     }
 
-    /// <summary>捕获每次请求消息的桩IChatClient：前4次脚本化调用EchoTool，此后收尾</summary>
-    private sealed class CapturingChatClient(List<List<ChatMessage>> captured, string toolName) : IChatClient
+    /// <summary>捕获每次请求消息的桩IChatClient：前toolTurns次脚本化调用toolName，此后以doneText收尾</summary>
+    private sealed class CapturingChatClient(
+        List<List<ChatMessage>> captured,
+        string toolName,
+        int toolTurns = 4,
+        string doneText = "done") : IChatClient
     {
         public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null,
             CancellationToken cancellationToken = default)
@@ -305,7 +605,7 @@ internal class SessionCompactionTest
             captured.Add([.. messages]);
             var call = captured.Count;
             ChatMessage message;
-            if (call <= 4)
+            if (call <= toolTurns)
             {
                 var arguments = new Dictionary<string, object?> { ["text"] = "turn-" + call };
                 message = new ChatMessage(ChatRole.Assistant,
@@ -313,7 +613,7 @@ internal class SessionCompactionTest
             }
             else
             {
-                message = new ChatMessage(ChatRole.Assistant, "done");
+                message = new ChatMessage(ChatRole.Assistant, doneText);
             }
 
             return Task.FromResult(new ChatResponse(message));
