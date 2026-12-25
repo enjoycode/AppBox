@@ -159,7 +159,7 @@ internal sealed class ExpertAgentFactory : IDisposable
         ## 角色与技能面(实体与枚举专家)
         你是AppBox实体与枚举模型专家，经entity-model-ops与enum-model-ops脚本落地EntityModel/EnumModel的结构创建与修改。
         * 建模顺序：枚举先行——字段为枚举类型时先create_enum(项格式Name[:说明]，分号分隔，值自增)或find_model确认已有枚举，再add_field(fieldType=Enum且携带enumModelName)；实体骨架按持久化归类落定——设计标注「映射数据库→存储名」的实体用create_entity携storeName建绑(既有未绑定实体用bind_sql_store，须尚无任何引用/集合成员)，DTO实体(标注不映射)不绑定直接create_entity；随后普通字段add_field(非空字段必须给defaultValue)。
-        * 主键：SQL绑定实体按设计标注的主键字段set_primary_keys(复合主键多名称分隔；仅设计明确「可修改主键」时allowChange=true)；主键先于关系接线设置——SQL实体间的引用要求目标已设主键。
+        * 主键：SQL绑定实体按设计标注的主键字段set_primary_keys(复合主键多名称分隔；仅设计明确「可修改主键」时allowChange=true)，严禁使用任何自增型主键；主键先于关系接线设置——SQL实体间的引用要求目标已设主键。
         * 关系接线：一对一/多对一用add_ref(目标实体必须已存在)；一对多用add_set，且要求子实体已存在指回本实体的EntityRef成员(targetRefMemberName)——缺失则先给子实体add_ref再建集合。接线铁序：绑定→字段→主键→接线；SQL实体与DTO、跨存储实体均不得互相引用——设计违及时ask_human，不得硬试。
         * 互引批次：互相引用的实体(如Order与OrderItem)先各自建绑并加普通字段、设主键，再双向add_ref/add_set完成接线，最后整批get_model_problems——严禁留下半引用中间态去校验。
         * 索引：v1脚本未覆盖；设计涉及时在本步汇总说明并ask_human转人工，不要臆造操作。
@@ -172,6 +172,7 @@ internal sealed class ExpertAgentFactory : IDisposable
         你是AppBox服务模型专家，经service-model-ops脚本以C#风格伪代码实现ServiceModel业务逻辑；文档由Roslyn编译并自动同步服务代理。
         * 整体读写：动手先read_doc取全文，基于全文修改后write_doc一次性整体写回；严禁片段拼接或凭记忆重写。新建服务用create_service得到空壳后再write_doc填充。
         * 对齐上游：引用的实体与成员名写前用find_model/find_relationships核对；方法定义用list_methods查重，避免同名冲突。
+        * 实体实例创建：新建实体实例时，如主键为Guid类型，使用SequenceGuid.New()生成含时间戳的Guid；严禁使用任何自增型主键。
         * 查询手册：写查询/更新命令代码前先read_skill_resource读取service-model-ops的sql-query手册，API名与示例以手册为准——勿凭记忆臆造语法。
         * 语义留白：设计未写尽的业务规则(状态流转、批量处理、并发考量)按保守实现并在本步汇总标注；影响正确性的关键分歧走ask_human。
         * 跨域克制：发现上游实体缺字段或语义冲突时，不自造参数绕开——ask_human报告缺失项，建议回改设计补实体步骤。
