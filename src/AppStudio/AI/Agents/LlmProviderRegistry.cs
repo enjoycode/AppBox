@@ -145,8 +145,14 @@ internal sealed class LlmProviderRegistry
                 throw new InvalidOperationException(
                     $"提供者[{name}]配置不完整(Url/Model为空)：请配置{Path.GetFileName(_filePath)}或环境变量APPBOX_AI_URL/APPBOX_AI_MODEL");
 
+            //NetworkTimeout放宽至10分钟：SDK默认100秒对本地推理太紧——非流式运行须在超时内完成整段响应，
+            //长生成或大上下文预填充易超时；且超时重试为原样重发同一请求，连续全超时会使整步异常转入待人工(Recovery)
             var openAIClient = new OpenAIClient(new ApiKeyCredential(config.ApiKey),
-                new OpenAIClientOptions { Endpoint = new Uri(config.Url) });
+                new OpenAIClientOptions
+                {
+                    Endpoint = new Uri(config.Url),
+                    NetworkTimeout = TimeSpan.FromMinutes(10),
+                });
 #pragma warning disable OPENAI001
 #pragma warning disable MAAI001
             //store=false无状态模式：服务端不留存响应，适配器亦不再把响应ID回显为ConversationId。

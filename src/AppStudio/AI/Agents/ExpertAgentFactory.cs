@@ -1,5 +1,6 @@
 using AppBoxCore;
 using Microsoft.Agents.AI;
+using Microsoft.Agents.AI.Compaction;
 using Microsoft.Extensions.AI;
 
 namespace AppBoxDesign.AI;
@@ -25,7 +26,9 @@ internal sealed class ExpertAgentFactory : IDisposable
     private readonly DesignContext _designContext;
     private readonly LlmProviderRegistry _registry;
 
-    private readonly record struct Entry(AIAgent Agent, AgentSkillsProvider? Skills);
+#pragma warning disable MAAI001 // CompactionProvider为[Experimental](AgentsAIExperiments)API，与ExpertCompaction同口径处理
+    private readonly record struct Entry(AIAgent Agent, AgentSkillsProvider? Skills, CompactionProvider? Compaction);
+#pragma warning restore MAAI001
 
     private readonly Dictionary<ExpertKind, Entry> _agents = new();
     private readonly Lock _lock = new();
@@ -50,6 +53,12 @@ internal sealed class ExpertAgentFactory : IDisposable
             return entry.Agent;
         }
     }
+
+    /// <summary>测试接缝：观察给定专家已挂载的会话压缩提供者(首建前为null)；L0(SessionCompactionTest)钉住Build真实挂载</summary>
+#pragma warning disable MAAI001
+    internal CompactionProvider? PeekCompactionProvider(ExpertKind kind) =>
+        _agents.TryGetValue(kind, out var entry) ? entry.Compaction : null;
+#pragma warning restore MAAI001
 
     /// <summary>目标模型类型→对口专家；Enum归实体专家托管；v1编辑域仅Enum/Entity/Service/View，Report/Workflow等域外类型不参与路由</summary>
     public static ExpertKind MapKind(ModelType targetType) => targetType switch
@@ -115,9 +124,16 @@ internal sealed class ExpertAgentFactory : IDisposable
                 [new ViewLayoutFunction(_designContext), new ViewScreenshotFunction(_designContext)];
         }
 
+        //会话压缩提供者必须走builder级挂载(包裹内层chat client，每次内层调用前执行)：agent级options.AIContextProviders
+        //仅在每次RunAsync执行一次(工具循环开始前)，管不住运行内工具循环的增长(L0实证)；技能提供者仍挂agent级——
+        //其工具经准备阶段进入chatOptions.Tools，由FunctionInvokingChatClient执行，与装饰器位置无关。
+        var compaction = ExpertCompaction.CreateProvider();
         if (provider is not null)
             options.AIContextProviders = [provider];
-        return new Entry(new ChatClientAgent(chatClient, options), provider);
+        var agent = chatClient.AsBuilder()
+            .UseAIContextProviders(compaction)
+            .BuildAIAgent(options);
+        return new Entry(agent, provider, compaction);
     }
 
     private void OnAgentBindingChanged(string agentKey)

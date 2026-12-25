@@ -12,7 +12,7 @@ internal sealed class RenameDialog : Dialog
 
         Title.Value = title;
         Width = 380;
-        Height = 210;
+        Height = 230;
     }
 
     private readonly State<string> _oldName;
