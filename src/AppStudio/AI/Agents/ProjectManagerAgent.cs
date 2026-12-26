@@ -71,9 +71,24 @@ internal static class ProjectManagerAgent
     /// <summary>归档该应用的持久化会话(重置会话：旧历史留存不再读入，另起新会话)；返回归档文件名，无旧会话为null</summary>
     public static string? ArchiveSession(int appId) => AIRuntime.Sessions!.ArchiveSession(MakeSessionId(appId));
 
+    /// <summary>该应用是否存在现行PM会话(未归档)</summary>
+    public static bool SessionExists(int appId) => AIRuntime.Sessions!.SessionExists(MakeSessionId(appId));
+
+    /// <summary>读该应用现行会话的第一条用户文本消息(默认显示名来源)；无会话/无消息返回null</summary>
+    public static string? GetFirstUserMessage(int appId) =>
+        AIRuntime.Sessions!.GetFirstUserMessage(MakeSessionId(appId));
+
     /// <summary>列出该应用的PM会话归档件(重置产物)，按归档时间降序</summary>
     public static List<ArchivedSession> ListArchivedSessions(int appId) =>
         AIRuntime.Sessions!.ListArchives(MakeSessionId(appId));
+
+    /// <summary>重命名归档会话显示名(旁路元数据，不改归档文件名)；空标题清除显示名</summary>
+    public static bool RenameSessionArchive(int appId, string archiveFileName, string title) =>
+        AIRuntime.Sessions!.RenameArchive(MakeSessionId(appId), archiveFileName, title);
+
+    /// <summary>删除归档件及其显示名旁路文件</summary>
+    public static bool DeleteSessionArchive(int appId, string archiveFileName) =>
+        AIRuntime.Sessions!.DeleteArchive(MakeSessionId(appId), archiveFileName);
 
     /// <summary>恢复归档件为该应用的现行会话(恢复前先把现行会话归档留存)</summary>
     public static bool RestoreSession(int appId, string archiveFileName) =>

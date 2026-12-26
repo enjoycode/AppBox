@@ -428,9 +428,11 @@ internal class AIPipelineTest
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, """{"conversationId": "conv_archive1"}""");
 
+        Assert.That(_sessions.SessionExists("pm-chat-1"), Is.True, "写入现行会话后应存在");
         var archived = _sessions.ArchiveSession("pm-chat-1");
 
         Assert.That(archived, Does.StartWith("pm-chat-1-"), "应返回带时间戳的归档文件名");
+        Assert.That(_sessions.SessionExists("pm-chat-1"), Is.False, "归档后现行会话应不存在");
         Assert.That(File.Exists(path), Is.False, "原会话文件应已不在");
         Assert.That(File.ReadAllText(Path.Combine(_dir, "sessions", archived!)), Does.Contain("conv_archive1"),
             "归档内容应留存不丢");
@@ -468,6 +470,104 @@ internal class AIPipelineTest
         Assert.That(after[0].ArchivedAt, Is.GreaterThan(archives[1].ArchivedAt), "刚归档的现行会话应排最前");
         Assert.That(_sessions.RestoreArchive("pm-chat-1", "not-exist.json"), Is.False, "恢复不存在的归档应返回false");
         Assert.That(_sessions.RestoreArchive("pm-chat-1", "../evil.json"), Is.False, "含路径分隔符的归档文件名应被拒绝");
+    }
+
+    [Test]
+    public void SessionStoreFirstUserMessage_UsedAsDefaultDisplaySource()
+    {
+        //默认显示名来源：读stateBag第一条非空user text并trim；归档列表同样携带；坏档回退null
+        var dir = Path.Combine(_dir, "sessions");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "pm-chat-1.json"),
+            """{"stateBag":{"InMemoryChatHistoryProvider":{"messages":[{"role":"assistant","contents":[{"$type":"text","text":"ignored"}]},{"role":"user","contents":[{"$type":"text","text":"  你好，帮我设计订单模块  "}]}]}}}""");
+        File.WriteAllText(Path.Combine(dir, "pm-chat-1-20260101-010101.json"),
+            """{"stateBag":{"InMemoryChatHistoryProvider":{"messages":[{"role":"user","contents":[{"$type":"text","text":"库存报表"}]}]}}}""");
+
+        Assert.That(_sessions.GetFirstUserMessage("pm-chat-1"), Is.EqualTo("你好，帮我设计订单模块"),
+            "应读第一条非空用户文本并trim");
+        var archives = _sessions.ListArchives("pm-chat-1");
+        Assert.That(archives[0].FirstUserMessage, Is.EqualTo("库存报表"), "归档列表应携带首条用户消息");
+
+        File.WriteAllText(Path.Combine(dir, "pm-chat-1-20260102-010101.json"), "{bad");
+        var after = _sessions.ListArchives("pm-chat-1");
+        Assert.That(after[0].FirstUserMessage, Is.Null, "坏档应回退null");
+        Assert.That(after[1].FirstUserMessage, Is.EqualTo("库存报表"), "其余归档不受坏档影响");
+    }
+
+    [Test]
+    public void SessionStoreArchive_CarriesTitleAndFirstUserMessageTogether()
+    {
+        //手动名称与首条用户消息并存：列表同时携带，界面按 手动名称 > 首条消息 > 时间戳 取主标题
+        var dir = Path.Combine(_dir, "sessions");
+        Directory.CreateDirectory(dir);
+        var named = "pm-chat-1-20260101-010101.json";
+        File.WriteAllText(Path.Combine(dir, named),
+            """{"stateBag":{"InMemoryChatHistoryProvider":{"messages":[{"role":"user","contents":[{"$type":"text","text":"首条消息"}]}]}}}""");
+
+        Assert.That(_sessions.RenameArchive("pm-chat-1", named, "手动名称"), Is.True, "重命名应成功");
+        var archives = _sessions.ListArchives("pm-chat-1");
+        Assert.That(archives[0].Title, Is.EqualTo("手动名称"), "应携带手动名称");
+        Assert.That(archives[0].FirstUserMessage, Is.EqualTo("首条消息"),
+            "有手动名称时仍应携带首条消息供清除名称后回退");
+    }
+
+    [Test]
+    public void SessionStoreDeleteArchive_RemovesFileAndMetadata()
+    {
+        //删除归档：归档件与显示名旁路文件一并删除；不属于该会话/不存在/路径非法返回false
+        var dir = Path.Combine(_dir, "sessions");
+        Directory.CreateDirectory(dir);
+        var name = "pm-chat-1-20260101-010101.json";
+        File.WriteAllText(Path.Combine(dir, name), "{}");
+        File.WriteAllText(Path.Combine(dir, name + ".meta"), """{"title":"x"}""");
+        File.WriteAllText(Path.Combine(dir, "pm-chat-2-20260101-010101.json"), "{}");
+
+        Assert.That(_sessions.DeleteArchive("pm-chat-1", "pm-chat-2-20260101-010101.json"), Is.False,
+            "不能删除其他会话的归档");
+        Assert.That(_sessions.DeleteArchive("pm-chat-1", "../evil.json"), Is.False, "非法路径应被拒绝");
+        Assert.That(_sessions.DeleteArchive("pm-chat-1", name), Is.True, "删除应成功");
+        Assert.That(File.Exists(Path.Combine(dir, name)), Is.False, "归档件应已删除");
+        Assert.That(File.Exists(Path.Combine(dir, name + ".meta")), Is.False, "旁路文件应一并删除");
+        Assert.That(_sessions.DeleteArchive("pm-chat-1", name), Is.False, "重复删除应返回false");
+        Assert.That(File.Exists(Path.Combine(dir, "pm-chat-2-20260101-010101.json")), Is.True,
+            "其他会话归档不受影响");
+    }
+
+    [Test]
+    public void SessionStoreArchiveTitle_UsesSidecarAndFallsBackToTimestamp()
+    {
+        //显示名重命名：旁路.meta保存标题，不改归档文件名；旧归档无旁路文件时Title为null(界面回退时间戳)；
+        //空标题删除旁路文件；坏旁路文件回退null；恢复归档后清理其旁路文件
+        var dir = Path.Combine(_dir, "sessions");
+        Directory.CreateDirectory(dir);
+        var named = "pm-chat-1-20260102-010101.json";
+        var legacy = "pm-chat-1-20260101-010101.json";
+        File.WriteAllText(Path.Combine(dir, named), """{"v": "named"}""");
+        File.WriteAllText(Path.Combine(dir, legacy), """{"v": "legacy"}""");
+
+        Assert.That(_sessions.RenameArchive("pm-chat-1", named, "  订单需求  "), Is.True, "重命名应成功");
+        Assert.That(File.Exists(Path.Combine(dir, named + ".meta")), Is.True, "显示名应写入旁路.meta而非改归档名");
+        Assert.That(File.ReadAllText(Path.Combine(dir, named + ".meta")), Does.Contain("订单需求"),
+            "旁路文件应保存标题");
+
+        var archives = _sessions.ListArchives("pm-chat-1");
+        Assert.That(archives[0].Title, Is.EqualTo("订单需求"), "列表应读出trim后的显示名");
+        Assert.That(archives[1].Title, Is.Null, "无旁路文件的旧归档应回退null");
+
+        Assert.That(_sessions.RenameArchive("pm-chat-1", named, "  "), Is.True, "空标题应视为清除显示名");
+        Assert.That(File.Exists(Path.Combine(dir, named + ".meta")), Is.False, "清除显示名应删除旁路文件");
+
+        File.WriteAllText(Path.Combine(dir, legacy + ".meta"), """{"title": """);
+        Assert.That(_sessions.ListArchives("pm-chat-1")[1].Title, Is.Null, "坏旁路文件应回退null");
+
+        var tooLong = string.Concat(Enumerable.Repeat("x", SessionStore.MaxArchiveTitleLength + 1));
+        Assert.That(_sessions.RenameArchive("pm-chat-1", named, tooLong), Is.False, "超长显示名应被拒绝");
+        Assert.That(_sessions.RenameArchive("pm-chat-1", "pm-chat-1-20990101-010101.json", "x"), Is.False,
+            "不存在的归档应拒绝重命名");
+        Assert.That(_sessions.RenameArchive("pm-chat-2", named, "x"), Is.False, "不能重命名其他会话的归档");
+
+        Assert.That(_sessions.RestoreArchive("pm-chat-1", legacy), Is.True, "恢复应成功");
+        Assert.That(File.Exists(Path.Combine(dir, legacy + ".meta")), Is.False, "恢复后应清理旁路文件");
     }
 
     [Test]

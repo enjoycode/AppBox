@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using Microsoft.Agents.AI;
 
@@ -14,6 +15,16 @@ namespace AppBoxDesign.AI;
 internal sealed class SessionStore(string? directory = null)
 {
     private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
+
+    /// <summary>归档显示名旁路文件排版选项：不转义中文，便于人工查看与排查</summary>
+    private static readonly JsonSerializerOptions MetaWriteOptions = new()
+    {
+        WriteIndented = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
+
+    /// <summary>归档会话显示名最大长度(字符)</summary>
+    public const int MaxArchiveTitleLength = 80;
 
     private readonly string _directory = directory ?? DefaultDirectory;
 
@@ -109,6 +120,66 @@ internal sealed class SessionStore(string? directory = null)
         return Task.CompletedTask;
     }
 
+    /// <summary>现行会话文件是否存在(未归档形态)</summary>
+    public bool SessionExists(string sessionId) => File.Exists(GetPath(sessionId));
+
+    /// <summary>读会话的第一条非空用户文本消息(默认显示名来源，截断由调用方决定)；无会话/无消息返回null</summary>
+    public string? GetFirstUserMessage(string sessionId) => ReadFirstUserMessage(GetPath(sessionId));
+
+    /// <summary>
+    /// 重命名归档会话的显示名：写入{archiveFileName}.meta旁路文件，不改归档件本身；
+    /// 空标题删除旁路文件(列表回退时间戳)。归档件不存在/不属于该会话/写入失败返回false。
+    /// </summary>
+    public bool RenameArchive(string sessionId, string archiveFileName, string title)
+    {
+        if (!TryGetArchivePath(sessionId, archiveFileName, out var archivePath))
+            return false;
+        title = title.Trim();
+        if (title.Length > MaxArchiveTitleLength)
+            return false;
+        var metaPath = GetMetaPath(archivePath);
+        var tmpPath = metaPath + ".tmp";
+        try
+        {
+            if (title.Length == 0)
+            {
+                if (File.Exists(metaPath))
+                    File.Delete(metaPath);
+                return true;
+            }
+
+            File.WriteAllText(tmpPath, JsonSerializer.Serialize(new { title }, MetaWriteOptions));
+            File.Move(tmpPath, metaPath, true);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Trace.TraceWarning($"SessionStore: 归档[{archiveFileName}]显示名写入失败: {e.Message}");
+            TryDelete(tmpPath);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// 删除归档件及其显示名旁路文件；归档件不存在或不属于该会话返回false。
+    /// </summary>
+    public bool DeleteArchive(string sessionId, string archiveFileName)
+    {
+        if (!TryGetArchivePath(sessionId, archiveFileName, out var archivePath))
+            return false;
+        try
+        {
+            File.Delete(archivePath);
+            TryDelete(GetMetaPath(archivePath));
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Trace.TraceWarning($"SessionStore: 归档[{archiveFileName}]删除失败: {e.Message}");
+            return false;
+        }
+    }
+
     /// <summary>
     /// 归档会话：重命名为{sessionId}-{时间戳}.json留存(重置会话用)，返回归档文件名；
     /// 源文件不存在或改名失败返回null(归档失败不影响主流程)。LoadAsync按精确sessionId查找，归档件不再被读入。
@@ -155,7 +226,9 @@ internal sealed class SessionStore(string? directory = null)
                     "yyyyMMdd-HHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)
                     ? parsed
                     : File.GetLastWriteTime(path);
-                result.Add(new ArchivedSession(Path.GetFileName(path), at));
+                var title = ReadArchiveTitle(path);
+                var firstUserMessage = ReadFirstUserMessage(path);
+                result.Add(new ArchivedSession(Path.GetFileName(path), at, title, firstUserMessage));
             }
         }
         catch (IOException)
@@ -163,6 +236,70 @@ internal sealed class SessionStore(string? directory = null)
             return [];
         }
         return [.. result.OrderByDescending(a => a.ArchivedAt).ThenByDescending(a => a.FileName, StringComparer.Ordinal)];
+    }
+
+    /// <summary>读归档显示名旁路文件；缺失/坏JSON/结构不符返回null(列表回退时间戳)，不删除坏旁路文件</summary>
+    private string? ReadArchiveTitle(string archivePath)
+    {
+        var metaPath = GetMetaPath(archivePath);
+        try
+        {
+            if (!File.Exists(metaPath))
+                return null;
+            using var doc = JsonDocument.Parse(File.ReadAllText(metaPath));
+            if (doc.RootElement.ValueKind != JsonValueKind.Object ||
+                !doc.RootElement.TryGetProperty("title", out var titleProperty) ||
+                titleProperty.ValueKind != JsonValueKind.String)
+                return null;
+            var title = titleProperty.GetString();
+            return string.IsNullOrWhiteSpace(title) ? null : title.Trim();
+        }
+        catch (Exception e) when (e is IOException or JsonException)
+        {
+            Trace.TraceWarning($"SessionStore: 归档[{Path.GetFileName(archivePath)}]显示名旁路文件读取失败，回退时间戳: {e.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>读存档中第一条非空用户文本消息；坏档/结构不符返回null，不删除文件</summary>
+    private string? ReadFirstUserMessage(string path)
+    {
+        try
+        {
+            if (!File.Exists(path))
+                return null;
+            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            if (!TryGetMessagesArray(doc.RootElement, out var messages))
+                return null;
+            foreach (var message in messages.EnumerateArray())
+            {
+                if (message.ValueKind != JsonValueKind.Object ||
+                    !message.TryGetProperty("role", out var roleProperty) ||
+                    roleProperty.ValueKind != JsonValueKind.String ||
+                    roleProperty.GetString() != "user" ||
+                    !message.TryGetProperty("contents", out var contents) ||
+                    contents.ValueKind != JsonValueKind.Array)
+                    continue;
+                foreach (var content in contents.EnumerateArray())
+                {
+                    if (content.ValueKind != JsonValueKind.Object ||
+                        !content.TryGetProperty("$type", out var typeProperty) ||
+                        typeProperty.ValueKind != JsonValueKind.String ||
+                        typeProperty.GetString() != "text" ||
+                        !content.TryGetProperty("text", out var textProperty) ||
+                        textProperty.ValueKind != JsonValueKind.String)
+                        continue;
+                    var text = textProperty.GetString();
+                    if (!string.IsNullOrWhiteSpace(text))
+                        return text.Trim();
+                }
+            }
+        }
+        catch (Exception e) when (e is IOException or JsonException)
+        {
+            Trace.TraceWarning($"SessionStore: 会话[{Path.GetFileName(path)}]首条用户消息读取失败: {e.Message}");
+        }
+        return null;
     }
 
     /// <summary>
@@ -183,6 +320,7 @@ internal sealed class SessionStore(string? directory = null)
             if (File.Exists(GetPath(sessionId)))
                 ArchiveSession(sessionId); //恢复前把现行会话归档留存，防丢
             File.Move(archivePath, GetPath(sessionId));
+            TryDelete(GetMetaPath(archivePath)); //归档已恢复，显示名旁路文件不再属于任何归档件
             return true;
         }
         catch (IOException)
@@ -243,6 +381,30 @@ internal sealed class SessionStore(string? directory = null)
         return Path.Combine(_directory, safe + ".json");
     }
 
+    /// <summary>解析并校验归档件路径：必须位于sessions目录、以{sessionId}-开头且文件存在</summary>
+    private bool TryGetArchivePath(string sessionId, string archiveFileName, out string path)
+    {
+        path = "";
+        if (string.IsNullOrEmpty(archiveFileName) ||
+            archiveFileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+            !archiveFileName.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+            return false;
+        var basePath = GetPath(sessionId);
+        var candidate = Path.GetFullPath(Path.Combine(_directory, archiveFileName));
+        var directory = Path.GetFullPath(Path.GetDirectoryName(basePath)!);
+        if (!candidate.StartsWith(directory + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            return false;
+        var baseName = Path.GetFileNameWithoutExtension(basePath);
+        if (!Path.GetFileNameWithoutExtension(candidate).StartsWith(baseName + "-", StringComparison.Ordinal))
+            return false;
+        if (!File.Exists(candidate))
+            return false;
+        path = candidate;
+        return true;
+    }
+
+    private static string GetMetaPath(string archivePath) => archivePath + ".meta";
+
     private static void TryDelete(string path)
     {
         try
@@ -256,5 +418,6 @@ internal sealed class SessionStore(string? directory = null)
     }
 }
 
-/// <summary>归档会话条目：文件名(sessions目录内)与归档时间(ArchiveSession命名约定解析)</summary>
-internal sealed record ArchivedSession(string FileName, DateTime ArchivedAt);
+/// <summary>归档会话条目：文件名(sessions目录内)、归档时间(ArchiveSession命名约定解析)、可选显示名(旁路.meta)与首条用户消息(默认显示名来源)</summary>
+internal sealed record ArchivedSession(string FileName, DateTime ArchivedAt, string? Title = null,
+    string? FirstUserMessage = null);
